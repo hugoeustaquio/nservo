@@ -1,4 +1,7 @@
+use std::collections::HashMap;
 use std::rc::Rc;
+
+use servo_gtk::WebView;
 
 use crate::core::{
     BookmarkStore, BrowserConfig, ConfigEvent, HintEvent, HistoryStore, HistorySync,
@@ -33,6 +36,11 @@ pub struct TabViewCallbacks {
 
 pub(super) fn config_page_if_requested(url: &str) -> Option<String> {
     (url == CONFIG_PAGE_URL).then(|| render_default_config_html(&BrowserConfig::load_default()))
+}
+
+pub(super) fn shutdown_entries(tabs: &HashMap<u64, TabEntry>) {
+    let views: Vec<WebView> = tabs.values().map(|e| e.tab.view().clone()).collect();
+    WebView::shutdown_views_and_wait(&views, std::time::Duration::from_millis(1500));
 }
 
 pub(super) fn tab_stack_name(id: u64) -> String {

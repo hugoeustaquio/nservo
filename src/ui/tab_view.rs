@@ -10,7 +10,9 @@ use crate::engine::config_page::CONFIG_PAGE_URL;
 use crate::engine::web_tab::WebTab;
 use crate::ui::page_overlay::PageOverlay;
 pub use crate::ui::tab_pages::TabViewCallbacks;
-use crate::ui::tab_pages::{TabEntry, config_page_if_requested, tab_stack_name, web_tab_for_url};
+use crate::ui::tab_pages::{
+    TabEntry, config_page_if_requested, shutdown_entries, tab_stack_name, web_tab_for_url,
+};
 use crate::ui::tab_signals::wire_tab_signals;
 
 /// Hosts one [`WebTab`] per tab inside a [`gtk::Stack`].
@@ -53,13 +55,11 @@ impl TabView {
         self.activate_tab_id(id);
     }
 
-    /// Replace all open tabs with the tabs stored in `session`.
-    /// Returns `false` if `session` contains no tabs.
+    /// Replace all open tabs with `session`, returning `false` if empty.
     pub fn restore_session(&self, session: &Session) -> bool {
         if session.tabs.is_empty() {
             return false;
         }
-
         let old_tabs: Vec<TabEntry> = self.tabs.borrow_mut().drain().map(|(_, t)| t).collect();
         for entry in old_tabs {
             self.stack.remove(entry.overlay.widget());
@@ -118,35 +118,38 @@ impl TabView {
 
     pub fn select_index(&self, index: usize) {
         let id = self.model.borrow_mut().select_index(index);
-        if let Some(id) = id {
-            self.activate_tab_id(id);
-        }
+        self.activate_maybe(id);
     }
 
     pub fn next_tab(&self) {
         let id = self.model.borrow_mut().next_tab();
-        if let Some(id) = id {
-            self.activate_tab_id(id);
-        }
+        self.activate_maybe(id);
     }
 
     pub fn prev_tab(&self) {
         let id = self.model.borrow_mut().prev_tab();
-        if let Some(id) = id {
-            self.activate_tab_id(id);
-        }
+        self.activate_maybe(id);
     }
 
     /// Close the active tab. Returns `true` if tabs remain open, `false` if empty.
     pub fn close_active_tab(&self) -> bool {
-        let removed_id = self.model.borrow_mut().close_active();
-        let removed_entry = removed_id.and_then(|id| self.tabs.borrow_mut().remove(&id));
-        if let Some(entry) = removed_entry {
+        let idx = self.model.borrow().active_index();
+        self.close_tab_at(idx)
+    }
+
+    /// Close the tab at `index`. Returns `true` if tabs remain open, `false` if empty.
+    pub fn close_tab_at(&self, index: usize) -> bool {
+        let was_active = self.model.borrow().active_index() == index;
+        let removed_id = self.model.borrow_mut().close_at(index);
+        if let Some(entry) = removed_id.and_then(|id| self.tabs.borrow_mut().remove(&id)) {
             self.stack.remove(entry.overlay.widget());
         }
-
         if let Some(next_id) = self.active_tab_id() {
-            self.activate_tab_id(next_id);
+            if was_active {
+                self.activate_tab_id(next_id);
+            } else {
+                (self.callbacks.on_state_changed)();
+            }
             true
         } else {
             (self.callbacks.on_state_changed)();
@@ -154,8 +157,7 @@ impl TabView {
         }
     }
 
-    /// Reopen the most recently closed tab at its previous position.
-    /// Returns `false` if there is no closed tab to restore.
+    /// Reopen the most recently closed tab at its previous position (`false` if none).
     pub fn reopen_closed_tab(&self) -> bool {
         let Some(closed) = self.model.borrow_mut().pop_closed() else {
             return false;
@@ -203,16 +205,9 @@ impl TabView {
         }
     }
 
-    /// Gracefully shut down all materialized Servo runner subprocesses so
-    /// cookies and session storage are flushed to `$TMPDIR/nservo`.
+    /// Gracefully shut down all materialized Servo runner subprocesses.
     pub fn shutdown_all(&self) {
-        let views: Vec<WebView> = self
-            .tabs
-            .borrow()
-            .values()
-            .map(|e| e.tab.view().clone())
-            .collect();
-        WebView::shutdown_views_and_wait(&views, std::time::Duration::from_millis(1500));
+        shutdown_entries(&self.tabs.borrow());
     }
 
     pub fn snapshot(&self) -> (Vec<TabInfo>, usize, f64) {
@@ -229,6 +224,12 @@ impl TabView {
 
     fn tab_by_id(&self, id: u64) -> Option<WebTab> {
         self.tabs.borrow().get(&id).map(|e| e.tab.clone())
+    }
+
+    fn activate_maybe(&self, id: Option<u64>) {
+        if let Some(id) = id {
+            self.activate_tab_id(id);
+        }
     }
 
     fn activate_tab_id(&self, id: u64) {

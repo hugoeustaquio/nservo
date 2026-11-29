@@ -87,3 +87,38 @@ fn closed_tabs_can_be_reopened_in_lifo_order_at_previous_index() {
     );
     assert_eq!(model.pop_closed(), None);
 }
+
+#[test]
+fn closing_tab_at_index_preserves_active_tab_and_records_undo() {
+    let mut model = TabModel::new();
+    let first = model.add_tab("https://one.test", "One");
+    let second = model.add_tab("https://two.test", "Two");
+    let third = model.add_tab("https://three.test", "Three");
+    model.select_index(1);
+    assert_eq!(model.active_tab().map(|t| t.id), Some(second));
+
+    // Closing a tab before the active one keeps the same tab active (index shifts left).
+    assert_eq!(model.close_at(0), Some(first));
+    assert_eq!(model.active_index(), 0);
+    assert_eq!(model.active_tab().map(|t| t.id), Some(second));
+
+    // Closing a tab after the active one keeps active tab and index unchanged.
+    assert_eq!(model.close_at(1), Some(third));
+    assert_eq!(model.active_index(), 0);
+    assert_eq!(model.active_tab().map(|t| t.id), Some(second));
+
+    // Out-of-bounds close is a no-op; closed tabs can be reopened in LIFO order.
+    assert_eq!(model.close_at(5), None);
+    assert_eq!(
+        model.pop_closed().map(|c| c.url),
+        Some("https://three.test".to_string())
+    );
+    assert_eq!(
+        model.pop_closed().map(|c| c.url),
+        Some("https://one.test".to_string())
+    );
+
+    // Closing the final remaining tab empties the model.
+    assert_eq!(model.close_at(0), Some(second));
+    assert!(model.is_empty());
+}

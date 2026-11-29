@@ -1,6 +1,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use gtk::prelude::*;
+
 use crate::ui::command_bar::CommandBar;
 use crate::ui::inspector_panel::{InspectorCallbacks, InspectorPanel};
 use crate::ui::tab_bar::TabBar;
@@ -14,13 +16,23 @@ pub(super) fn get_ctrl(slot: &WindowSlot) -> Option<Rc<BrowserWindow>> {
 }
 
 pub(super) fn build_tab_bar(slot: &WindowSlot) -> TabBar {
-    let slot = slot.clone();
-    TabBar::new(move |index| {
-        if let Some(ctrl) = get_ctrl(&slot) {
-            ctrl.exit_hint_mode_if_active();
-            ctrl.tab_view.select_index(index);
-        }
-    })
+    let (s_sel, s_close) = (slot.clone(), slot.clone());
+    TabBar::new(
+        move |index| {
+            if let Some(ctrl) = get_ctrl(&s_sel) {
+                ctrl.exit_hint_mode_if_active();
+                ctrl.tab_view.select_index(index);
+            }
+        },
+        move |index| {
+            if let Some(ctrl) = get_ctrl(&s_close) {
+                ctrl.exit_hint_mode_if_active();
+                if !ctrl.tab_view.close_tab_at(index) {
+                    ctrl.window.close();
+                }
+            }
+        },
+    )
 }
 
 pub(super) fn build_command_bar(slot: &WindowSlot) -> CommandBar {

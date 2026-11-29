@@ -130,20 +130,26 @@ impl TabModel {
 
     /// Close the currently active tab, recording it on the undo stack, and return its ID.
     pub fn close_active(&mut self) -> Option<u64> {
-        if self.tabs.is_empty() {
+        self.close_at(self.active)
+    }
+
+    /// Close the tab at `index`, recording it on the undo stack, and return its ID.
+    pub fn close_at(&mut self, index: usize) -> Option<u64> {
+        if index >= self.tabs.len() {
             return None;
         }
-        let closed_idx = self.active;
-        let removed = self.tabs.remove(closed_idx);
+        let removed = self.tabs.remove(index);
         if self.closed.len() >= MAX_CLOSED_TABS {
             self.closed.remove(0);
         }
         self.closed.push(ClosedTab {
             url: removed.url,
             title: removed.title,
-            index: closed_idx,
+            index,
         });
-        if self.active >= self.tabs.len() && !self.tabs.is_empty() {
+        if index < self.active {
+            self.active -= 1;
+        } else if self.active >= self.tabs.len() && !self.tabs.is_empty() {
             self.active = self.tabs.len() - 1;
         }
         Some(removed.id)

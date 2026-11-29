@@ -19,10 +19,11 @@ pub struct TabBar {
     buttons: Rc<RefCell<Vec<gtk::Button>>>,
     last_focus_state: Rc<Cell<Option<(usize, usize)>>>,
     on_select: Rc<dyn Fn(usize)>,
+    on_close: Rc<dyn Fn(usize)>,
 }
 
 impl TabBar {
-    pub fn new(on_select: impl Fn(usize) + 'static) -> Self {
+    pub fn new(on_select: impl Fn(usize) + 'static, on_close: impl Fn(usize) + 'static) -> Self {
         let container = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         container.add_css_class("tab-bar");
         container.set_hexpand(true);
@@ -57,6 +58,7 @@ impl TabBar {
             buttons: Rc::new(RefCell::new(Vec::new())),
             last_focus_state: Rc::new(Cell::new(None)),
             on_select: Rc::new(on_select),
+            on_close: Rc::new(on_close),
         }
     }
 
@@ -82,6 +84,17 @@ impl TabBar {
             button.set_can_focus(false);
             let on_select = self.on_select.clone();
             button.connect_clicked(move |_| on_select(idx));
+            let middle_click = gtk::GestureClick::new();
+            middle_click.set_button(2);
+            let on_close = self.on_close.clone();
+            let btn_ref = button.clone();
+            middle_click.connect_released(move |gesture, _, x, y| {
+                if btn_ref.contains(x, y) {
+                    gesture.set_state(gtk::EventSequenceState::Claimed);
+                    on_close(idx);
+                }
+            });
+            button.add_controller(middle_click);
             self.tabs_box.append(&button);
             buttons.push(button);
         }
