@@ -4,12 +4,14 @@ use std::rc::Rc;
 use servo_gtk::LoadEvent;
 
 use crate::core::{
-    HistorySync, TabModel, parse_config_message, parse_hint_message, parse_inspector_message,
-    parse_scroll_metrics, parse_search_message,
+    HistorySync, TabModel, parse_config_message, parse_hint_message, parse_scroll_metrics,
+    parse_search_message,
 };
 use crate::engine::config_page::{CONFIG_MESSAGE_HANDLER, CONFIG_PAGE_URL};
+use crate::engine::devtools_js::{
+    DEVTOOLS_MESSAGE_HANDLER, DevtoolsMessage, parse_devtools_message,
+};
 use crate::engine::hints_js::HINT_MESSAGE_HANDLER;
-use crate::engine::inspector_js::INSPECTOR_MESSAGE_HANDLER;
 use crate::engine::scroll::SCROLL_MESSAGE_HANDLER;
 use crate::engine::search_js::SEARCH_MESSAGE_HANDLER;
 use crate::engine::web_tab::WebTab;
@@ -70,17 +72,21 @@ pub(super) fn wire_tab_signals(
         on_change();
     });
 
-    let (m, on_change, on_nav, on_hist, tab_weak) = (
+    let (m, on_change, on_nav, on_hist, tab_weak, ov_load) = (
         model.clone(),
         callbacks.on_state_changed.clone(),
         callbacks.on_navigation.clone(),
         callbacks.on_history_sync.clone(),
         web_tab.downgrade(),
+        overlay_weak.clone(),
     );
     view.connect_load_changed(move |v, event| {
         let Some(tab) = tab_weak.upgrade() else {
             return;
         };
+        if matches!(event, LoadEvent::Started) {
+            ov_load.set_bottom_inset(0);
+        }
         if matches!(event, LoadEvent::Finished) {
             if tab.on_load_finished(v.uri().as_deref()) {
                 return;
@@ -107,10 +113,10 @@ pub(super) fn wire_tab_signals(
     view.connect_create_web_view(move |_, url| on_popup(url.to_string()));
 
     let on_hint = callbacks.on_hint_event.clone();
-    let on_inspector = callbacks.on_inspector_event.clone();
     let on_search = callbacks.on_search_event.clone();
     let on_config = callbacks.on_config_event.clone();
     let model_cfg = model.clone();
+    let tab_weak_dt = web_tab.downgrade();
     web_tab
         .user_content()
         .connect_script_message_received(move |_, name, body| {
@@ -118,10 +124,17 @@ pub(super) fn wire_tab_signals(
                 && let Some(event) = parse_hint_message(body)
             {
                 on_hint(id, event);
-            } else if name == INSPECTOR_MESSAGE_HANDLER
-                && let Some(event) = parse_inspector_message(body)
+            } else if name == DEVTOOLS_MESSAGE_HANDLER
+                && let Some(msg) = parse_devtools_message(body)
             {
-                on_inspector(id, event);
+                match msg {
+                    DevtoolsMessage::Eval(code) => {
+                        if let Some(tab) = tab_weak_dt.upgrade() {
+                            tab.eval_devtools(&code);
+                        }
+                    }
+                    DevtoolsMessage::DockHeight(h) => overlay_weak.set_bottom_inset(h),
+                }
             } else if name == SEARCH_MESSAGE_HANDLER
                 && let Some(event) = parse_search_message(body)
             {

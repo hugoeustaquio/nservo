@@ -8,11 +8,8 @@ pub mod completion;
 mod completion_specs;
 pub mod config;
 mod config_specs;
-pub mod debugger;
-mod debugger_format;
 pub mod hints;
 pub mod history;
-pub mod inspector;
 pub mod keymap;
 pub mod load_state;
 pub mod mode;
@@ -40,18 +37,9 @@ pub use config::{
     BrowserConfig, ConfigEvent, DEFAULT_USER_AGENT, SHORTCUT_SPECS, ShortcutSpec,
     parse_config_message,
 };
-pub use debugger::{
-    CallFrame, DebuggerEvent, ScopeBinding, ScriptSource, StepAction, encode_rdp_packet,
-    format_scope_bindings, format_source_with_lines, parse_environment_bindings,
-    parse_frames_array, parse_sources_array, try_decode_rdp_packet,
-};
 pub use hints::{HintEvent, generate_hint_labels, parse_hint_message};
 pub use history::{
     HistoryEntry, HistoryError, HistoryStore, HistorySync, is_recordable_history_url,
-};
-pub use inspector::{
-    ConsoleEntry, ConsoleLevel, ConsoleStore, DomNodeSummary, ElementDetails, InspectorEvent,
-    parse_inspector_message,
 };
 pub use keymap::{
     COUNT_SEQUENCE_TIMEOUT, KEY_SEQUENCE_TIMEOUT, KeyInput, KeyMapper, KeyOutcome, MAX_KEY_COUNT,

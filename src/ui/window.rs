@@ -3,14 +3,13 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 
-use crate::core::{BrowserConfig, ConsoleStore, Mode, parse_command};
+use crate::core::{BrowserConfig, Mode, parse_command};
 use crate::engine::gpu::{self, RenderBackend};
 use crate::ui::adblock_controller::AdblockController;
 use crate::ui::bookmark_controller::BookmarkController;
 use crate::ui::command_bar::CommandBar;
 use crate::ui::hint_controller::HintController;
 use crate::ui::history_controller::HistoryController;
-use crate::ui::inspector_panel::InspectorPanel;
 use crate::ui::key_handler::{KeyCallbacks, KeyHandler};
 use crate::ui::plugin_controller::PluginController;
 use crate::ui::search_controller::SearchController;
@@ -19,7 +18,7 @@ use crate::ui::status_bar::{StatusBar, StatusSnapshot};
 use crate::ui::tab_bar::TabBar;
 use crate::ui::tab_view::TabView;
 use crate::ui::window_wiring::{
-    WindowSlot, build_command_bar, build_inspector, build_tab_bar, build_tab_view, get_ctrl,
+    WindowSlot, build_command_bar, build_tab_bar, build_tab_view, get_ctrl,
 };
 
 /// Top-level Neovim-inspired GTK4 browser window.
@@ -27,9 +26,6 @@ pub struct BrowserWindow {
     pub(super) window: gtk::ApplicationWindow,
     pub(super) tab_bar: TabBar,
     pub(super) tab_view: TabView,
-    pub(super) inspector: InspectorPanel,
-    pub(super) console_store: RefCell<ConsoleStore>,
-    pub(super) last_inspected_tab: Cell<Option<u64>>,
     pub(super) status_bar: StatusBar,
     pub(super) command_bar: CommandBar,
     pub(super) key_handler: KeyHandler,
@@ -68,21 +64,11 @@ impl BrowserWindow {
         let controller_slot: WindowSlot = Rc::new(RefCell::new(None));
         let tab_bar = build_tab_bar(&controller_slot);
         let command_bar = build_command_bar(&controller_slot);
-        let inspector = build_inspector(&controller_slot);
         let tab_view = build_tab_view(&controller_slot);
-
-        let content_paned = gtk::Paned::new(gtk::Orientation::Vertical);
-        content_paned.set_start_child(Some(tab_view.widget()));
-        content_paned.set_end_child(Some(inspector.widget()));
-        content_paned.set_resize_start_child(true);
-        content_paned.set_resize_end_child(false);
-        content_paned.set_shrink_start_child(false);
-        content_paned.set_shrink_end_child(false);
-        content_paned.set_vexpand(true);
 
         let layout = gtk::Box::new(gtk::Orientation::Vertical, 0);
         layout.append(tab_bar.widget());
-        layout.append(&content_paned);
+        layout.append(tab_view.widget());
         layout.append(status_bar.widget());
         layout.append(command_bar.widget());
         window.set_child(Some(&layout));
@@ -91,9 +77,6 @@ impl BrowserWindow {
             window: window.clone(),
             tab_bar,
             tab_view,
-            inspector,
-            console_store: RefCell::new(ConsoleStore::default()),
-            last_inspected_tab: Cell::new(None),
             status_bar,
             command_bar,
             key_handler,
@@ -138,7 +121,6 @@ impl BrowserWindow {
         let on_action_ctrl = self.clone();
         let on_pending_ctrl = self.clone();
         let cmd_bar = self.command_bar.clone();
-        let inspector = self.inspector.clone();
         self.key_handler.attach(
             &self.window,
             KeyCallbacks {
@@ -147,7 +129,6 @@ impl BrowserWindow {
                     on_pending_ctrl.set_pending_display(pending)
                 }),
                 is_command_entry_empty: Rc::new(move || cmd_bar.is_entry_empty()),
-                is_inspector_focused: Rc::new(move || inspector.has_focus_within()),
             },
         );
     }
@@ -223,6 +204,5 @@ impl BrowserWindow {
             pending_keys: pending.as_deref(),
             render_backend: self.render_backend.get(),
         });
-        self.sync_inspector_for_active_tab(active_tab.map(|t| t.id));
     }
 }

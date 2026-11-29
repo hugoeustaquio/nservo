@@ -45,9 +45,7 @@ impl BrowserWindow {
                 self.search.step(&self.tab_view, &self.status_bar, -1);
             }
             BrowserAction::ClearSearch => {
-                if self.inspector.is_picker_active() {
-                    self.stop_element_picker();
-                } else if self.search.clear(&self.tab_view) {
+                if self.search.clear(&self.tab_view) {
                     self.sync_chrome();
                 }
             }
@@ -129,7 +127,9 @@ impl BrowserWindow {
                 );
             }
             BrowserAction::ToggleInspector => {
-                self.set_inspector_open(!self.inspector.is_open());
+                if let Some(tab) = self.tab_view.active_tab() {
+                    tab.toggle_devtools();
+                }
             }
             BrowserAction::SaveSession(name) => {
                 self.sessions.save(&self.tab_view, &self.status_bar, &name);

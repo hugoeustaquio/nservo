@@ -8,7 +8,6 @@ mod bookmarks_tests;
 mod command_tests;
 mod completion_tests;
 mod config_tests;
-mod debugger_tests;
 mod gpu_tests;
 mod hints_tests;
 mod history_tests;

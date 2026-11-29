@@ -63,8 +63,8 @@ pub fn scroll_init_script() -> &'static str {
     var root = (document.compatMode === 'BackCompat' && bd) ? bd : (de || bd);
     var viewW = window.innerWidth || (root ? root.clientWidth : 0) || 0;
     var viewH = window.innerHeight || (root ? root.clientHeight : 0) || 0;
-    var scrollW = Math.max(root ? root.scrollWidth : 0, viewW);
-    var scrollH = Math.max(root ? root.scrollHeight : 0, viewH);
+    var scrollW = Math.max(de ? de.scrollWidth : 0, bd ? bd.scrollWidth : 0, viewW);
+    var scrollH = Math.max(de ? de.scrollHeight : 0, bd ? bd.scrollHeight : 0, viewH);
     cachedBounds = { viewW: viewW, viewH: viewH, scrollW: scrollW, scrollH: scrollH };
     boundsTime = now;
     boundsDirty = false;
@@ -214,7 +214,12 @@ pub fn scroll_init_script() -> &'static str {
     jumpX: function(x) {
       jumpTo(x, scrollPos().y);
     },
-    report: emitReport
+    report: emitReport,
+    refresh: function() {
+      boundsDirty = true;
+      lastKey = '';
+      emitReport();
+    }
   };
 })();"#
 }

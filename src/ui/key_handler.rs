@@ -20,7 +20,6 @@ pub struct KeyCallbacks {
     pub on_action: Rc<dyn Fn(BrowserAction)>,
     pub on_pending_changed: Rc<dyn Fn(Option<String>)>,
     pub is_command_entry_empty: Rc<dyn Fn() -> bool>,
-    pub is_inspector_focused: Rc<dyn Fn() -> bool>,
 }
 
 /// Bridges GTK4 Capture-phase key events and a 400ms `glib` timeout to [`KeyMapper`].
@@ -110,16 +109,6 @@ impl KeyHandler {
         }
 
         let current_mode = self.mode.get();
-
-        // When the built-in inspector drawer has keyboard focus, let it receive
-        // native GTK typing/editing; Esc returns focus to the page in Normal mode.
-        if (callbacks.is_inspector_focused)() {
-            if keyval == gdk::Key::Escape {
-                (callbacks.on_action)(BrowserAction::EnterMode(Mode::Normal));
-                return glib::Propagation::Stop;
-            }
-            return glib::Propagation::Proceed;
-        }
 
         // In Command or Search mode, Backspace on an empty entry exits back to Normal mode.
         if matches!(current_mode, Mode::Command | Mode::Search)

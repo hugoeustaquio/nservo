@@ -14,14 +14,12 @@ use crate::engine::clipboard::{
     parse_clipboard_message, paste_into_tab, write_system_clipboard,
 };
 use crate::engine::config_page::{CONFIG_MESSAGE_HANDLER, config_feedback_script};
+use crate::engine::devtools_js::{
+    DEVTOOLS_MESSAGE_HANDLER, eval_devtools_script, scroll_devtools_script, toggle_devtools_script,
+};
 use crate::engine::hints_js::{
     HINT_MESSAGE_HANDLER, activate_hints_script, clear_hints_script, filter_hints_script,
 };
-use crate::engine::inspector_js::{
-    INSPECTOR_MESSAGE_HANDLER, clear_highlight_script, eval_in_page_script, inspect_element_script,
-    inspector_init_script, snapshot_dom_script,
-};
-use crate::engine::inspector_picker_js::{start_element_picker_script, stop_element_picker_script};
 use crate::engine::scroll::{
     SCROLL_MESSAGE_HANDLER, jump_scroll_x_script, jump_scroll_y_script, scroll_hide_css,
     scroll_init_script, smooth_scroll_by_script,
@@ -80,11 +78,10 @@ impl WebTab {
         user_content.register_script_message_handler(HINT_MESSAGE_HANDLER);
         user_content.register_script_message_handler(CLIPBOARD_MESSAGE_HANDLER);
         user_content.register_script_message_handler(CONFIG_MESSAGE_HANDLER);
-        user_content.register_script_message_handler(INSPECTOR_MESSAGE_HANDLER);
+        user_content.register_script_message_handler(DEVTOOLS_MESSAGE_HANDLER);
         user_content.register_script_message_handler(SCROLL_MESSAGE_HANDLER);
         user_content.register_script_message_handler(SEARCH_MESSAGE_HANDLER);
         user_content.add_style_sheet(&UserStyleSheet::new(scroll_hide_css()));
-        user_content.add_script(&UserScript::new(inspector_init_script()));
         user_content.add_script(&UserScript::new(scroll_init_script()));
         user_content.connect_script_message_received(|_, name, body| {
             if name == CLIPBOARD_MESSAGE_HANDLER
@@ -110,9 +107,6 @@ impl WebTab {
 
     pub fn reload_adblock(&self, dir: &str) {
         self.view.set_adblock_dir(dir);
-    }
-    pub fn devtools_endpoint(&self) -> Option<(u16, String)> {
-        self.view.devtools_endpoint()
     }
     pub fn notify_config_result(&self, ok: bool, msg: &str) {
         self.view
@@ -181,36 +175,20 @@ impl WebTab {
         paste_into_tab(self.clone());
     }
 
-    /// Evaluate a JavaScript expression in the page and report its result to the inspector.
-    pub fn eval_inspector_js(&self, expression: &str) {
+    /// Inject (on first call) or toggle the CSP-safe in-page DevTools panel.
+    pub fn toggle_devtools(&self) {
+        self.view.evaluate_javascript(toggle_devtools_script());
+    }
+
+    /// Evaluate a DevTools Console REPL expression via Servo's embedder JS bridge.
+    pub fn eval_devtools(&self, code: &str) {
+        self.view.evaluate_javascript(&eval_devtools_script(code));
+    }
+
+    /// Scroll the DevTools pane under `(x, y)` CSS pixels by `(dx, dy)`.
+    pub fn scroll_devtools(&self, x: f64, y: f64, dx: f64, dy: f64) {
         self.view
-            .evaluate_javascript(&eval_in_page_script(expression));
-    }
-
-    /// Request a fresh DOM tree snapshot for the built-in inspector.
-    pub fn request_dom_snapshot(&self) {
-        self.view.evaluate_javascript(snapshot_dom_script());
-    }
-
-    /// Inspect and highlight the `index`-th DOM node from the last snapshot.
-    pub fn inspect_dom_node(&self, index: usize) {
-        self.view
-            .evaluate_javascript(&inspect_element_script(index));
-    }
-
-    /// Remove any DOM inspector highlight overlay from the page.
-    pub fn clear_inspector_highlight(&self) {
-        self.view.evaluate_javascript(clear_highlight_script());
-    }
-
-    /// Start interactive element-picker ("Find") mode in the page.
-    pub fn start_element_picker(&self) {
-        self.view.evaluate_javascript(start_element_picker_script());
-    }
-
-    /// Stop interactive element-picker ("Find") mode in the page.
-    pub fn stop_element_picker(&self) {
-        self.view.evaluate_javascript(stop_element_picker_script());
+            .evaluate_javascript(&scroll_devtools_script(x, y, dx, dy));
     }
 
     pub fn smooth_scroll_by(&self, dx: f64, dy: f64) {

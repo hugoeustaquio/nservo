@@ -48,7 +48,7 @@ pub fn search_init_script() -> &'static str {
   function isSkipped(el) {
     if (!el || el.nodeType !== 1) return true;
     if (SKIP_TAGS[el.tagName]) return true;
-    if (el.closest && el.closest('#nservo-hints-root, #nservo-inspector-highlight')) {
+    if (el.closest && el.closest('#nservo-hints-root, #nservo-devtools-root, #nservo-devtools-highlight')) {
       return true;
     }
     try {

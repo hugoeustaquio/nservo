@@ -1,171 +1,60 @@
-use nservo::core::{
-    ConsoleEntry, ConsoleLevel, ConsoleStore, DomNodeSummary, ElementDetails, InspectorEvent,
-    parse_inspector_message,
-};
-use nservo::engine::inspector_js::{
-    INSPECTOR_MESSAGE_HANDLER, clear_highlight_script, eval_in_page_script, inspect_element_script,
-    inspector_init_script, snapshot_dom_script,
-};
-use nservo::engine::inspector_picker_js::{
-    start_element_picker_script, stop_element_picker_script,
+use nservo::engine::devtools_js::{
+    DEVTOOLS_MESSAGE_HANDLER, DEVTOOLS_SOURCE, DevtoolsMessage, eval_devtools_script,
+    parse_devtools_message, scroll_devtools_script, toggle_devtools_script,
 };
 
 #[test]
-fn parses_console_dom_and_element_details_messages() {
-    let console = parse_inspector_message(r#"{"kind":"console","level":"warn","text":"careful"}"#);
-    assert_eq!(
-        console,
-        Some(InspectorEvent::Console(ConsoleEntry {
-            level: ConsoleLevel::Warn,
-            text: "careful".to_string(),
-        }))
-    );
-
-    let dom = parse_inspector_message(
-        r#"{"kind":"dom_tree","nodes":[{"index":0,"depth":0,"tag":"html"},{"index":1,"depth":1,"tag":"div","id":"app","classes":"main hero","text":"hello"}]}"#,
-    );
-    assert_eq!(
-        dom,
-        Some(InspectorEvent::DomTree(vec![
-            DomNodeSummary {
-                index: 0,
-                depth: 0,
-                tag: "html".to_string(),
-                id: String::new(),
-                classes: String::new(),
-                text_preview: String::new(),
-            },
-            DomNodeSummary {
-                index: 1,
-                depth: 1,
-                tag: "div".to_string(),
-                id: "app".to_string(),
-                classes: "main hero".to_string(),
-                text_preview: "hello".to_string(),
-            },
-        ]))
-    );
-
-    let details = parse_inspector_message(
-        r#"{"kind":"element_details","selector":"div#app","rect":"100x50 @ (0, 0)","attributes":[["id","app"]],"styles":[["display","block"]],"outer_html":"<div id=\"app\"></div>"}"#,
-    );
-    assert_eq!(
-        details,
-        Some(InspectorEvent::ElementDetails(ElementDetails {
-            selector: "div#app".to_string(),
-            rect: "100x50 @ (0, 0)".to_string(),
-            attributes: vec![("id".to_string(), "app".to_string())],
-            styles: vec![("display".to_string(), "block".to_string())],
-            outer_html: "<div id=\"app\"></div>".to_string(),
-        }))
-    );
-
-    assert_eq!(parse_inspector_message("not json"), None);
+fn devtools_bundle_is_csp_and_trusted_types_safe() {
+    let src = toggle_devtools_script();
+    assert_eq!(src, DEVTOOLS_SOURCE);
+    assert!(src.contains("window.__nservoDevtools"));
+    assert!(src.contains("__nservoNativeConsoleLog"));
+    assert!(src.contains(DEVTOOLS_MESSAGE_HANDLER));
+    // Must never use Trusted-Types-blocked HTML sinks or `new Function`.
+    assert!(!src.contains("innerHTML"));
+    assert!(!src.contains("outerHTML"));
+    assert!(!src.contains("document.write"));
+    assert!(!src.contains("new Function"));
+    // Must render custom visible scrollbars, dock/scroll coordination, 1200-node limit,
+    // bottom clearance spacer, and the JavaScript tab for Servo.
+    assert!(src.contains("makeScrollPane"));
+    assert!(src.contains("scrollAt"));
+    assert!(src.contains("op: 'dock'"));
+    assert!(src.contains("nservo-devtools-spacer"));
+    assert!(src.contains("var MAX_NODES = 1200;"));
+    assert!(src.contains("makeBtn('JavaScript')"));
+    assert!(src.contains("renderScripts"));
 }
 
 #[test]
-fn dom_summary_and_details_format_cleanly() {
-    let node = DomNodeSummary {
-        index: 2,
-        depth: 2,
-        tag: "button".to_string(),
-        id: "save".to_string(),
-        classes: "btn primary".to_string(),
-        text_preview: "Save".to_string(),
-    };
-    assert_eq!(node.display_line(), "    <button#save.btn.primary> Save");
-
-    let details = ElementDetails {
-        selector: "button#save".to_string(),
-        rect: "80x32 @ (10, 20)".to_string(),
-        attributes: vec![("id".to_string(), "save".to_string())],
-        styles: vec![("display".to_string(), "inline-block".to_string())],
-        outer_html: "<button id=\"save\">Save</button>".to_string(),
-    };
-    let text = details.format_text();
-    assert!(text.contains("Element: button#save"));
-    assert!(text.contains("id = \"save\""));
-    assert!(text.contains("display: inline-block"));
-}
-
-#[test]
-fn console_store_isolates_tabs_and_clears() {
-    let mut store = ConsoleStore::default();
-    store.push(
-        1,
-        ConsoleEntry {
-            level: ConsoleLevel::Log,
-            text: "tab one".to_string(),
-        },
-    );
-    store.push(
-        2,
-        ConsoleEntry {
-            level: ConsoleLevel::Error,
-            text: "tab two".to_string(),
-        },
-    );
-    assert_eq!(store.entries(1).len(), 1);
-    assert_eq!(store.entries(2).len(), 1);
-
-    store.clear(1);
-    assert!(store.entries(1).is_empty());
-    assert_eq!(store.entries(2).len(), 1);
-}
-
-#[test]
-fn inspector_scripts_protect_servo_ipc_and_encode_expressions() {
-    let init = inspector_init_script();
-    assert!(init.contains(INSPECTOR_MESSAGE_HANDLER));
-    assert!(init.contains("__servo_gtk_msg__"));
-    assert!(init.contains("unhandledrejection"));
-
-    let eval_js = eval_in_page_script("1 + \"ação\"");
-    assert!(eval_js.contains(r#""1 + \"ação\"""#));
-    assert!(eval_js.contains(INSPECTOR_MESSAGE_HANDLER));
-
-    assert!(snapshot_dom_script().contains("dom_tree"));
-    assert!(inspect_element_script(3).contains("refs[3]"));
-    assert!(clear_highlight_script().contains("nservo-inspector-highlight"));
-
-    let start_picker = start_element_picker_script();
-    assert!(start_picker.contains("element_picked"));
-    assert!(start_picker.contains("picker_cancelled"));
-    assert!(start_picker.contains("selected_index"));
-    assert!(stop_element_picker_script().contains("__nservoPickerStop"));
-}
-
-#[test]
-fn parses_element_picked_and_picker_cancelled_events() {
-    let picked = parse_inspector_message(
-        r#"{"kind":"element_picked","selected_index":1,"nodes":[{"index":0,"depth":0,"tag":"html"},{"index":1,"depth":1,"tag":"button","id":"go","classes":"primary","text":"Go"}]}"#,
+fn devtools_bridge_parses_eval_and_dock_messages_and_formats_scripts() {
+    assert_eq!(
+        parse_devtools_message(r#"{"op":"eval","code":"  document.title  "}"#),
+        Some(DevtoolsMessage::Eval("document.title".to_string()))
     );
     assert_eq!(
-        picked,
-        Some(InspectorEvent::ElementPicked {
-            selected_index: 1,
-            nodes: vec![
-                DomNodeSummary {
-                    index: 0,
-                    depth: 0,
-                    tag: "html".to_string(),
-                    id: String::new(),
-                    classes: String::new(),
-                    text_preview: String::new(),
-                },
-                DomNodeSummary {
-                    index: 1,
-                    depth: 1,
-                    tag: "button".to_string(),
-                    id: "go".to_string(),
-                    classes: "primary".to_string(),
-                    text_preview: "Go".to_string(),
-                },
-            ],
-        })
+        parse_devtools_message(r#"{"op":"eval","code":"   "}"#),
+        None
     );
     assert_eq!(
-        parse_inspector_message(r#"{"kind":"picker_cancelled"}"#),
-        Some(InspectorEvent::PickerCancelled)
+        parse_devtools_message(r#"{"op":"dock","height":300}"#),
+        Some(DevtoolsMessage::DockHeight(300))
     );
+    assert_eq!(
+        parse_devtools_message(r#"{"op":"dock","height":-50}"#),
+        Some(DevtoolsMessage::DockHeight(0))
+    );
+    assert_eq!(parse_devtools_message(r#"{"op":"other","code":"1"}"#), None);
+
+    let scroll = scroll_devtools_script(400.0, 620.0, 0.0, 60.0);
+    assert!(scroll.contains("scrollAt(400.0, 620.0, 0.0, 60.0)"));
+
+    let expr = eval_devtools_script("1 + 2");
+    assert!(expr.contains("var __res = ("));
+    assert!(expr.contains("1 + 2"));
+    assert!(expr.contains("dt.onEvalResult(true, dt.formatValue(__res))"));
+
+    let stmt = eval_devtools_script("let x = 1; console.log(x);");
+    assert!(!stmt.contains("var __res = ("));
+    assert!(stmt.contains("let x = 1; console.log(x);"));
 }

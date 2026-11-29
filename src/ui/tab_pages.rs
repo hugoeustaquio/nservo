@@ -4,8 +4,7 @@ use std::rc::Rc;
 use servo_gtk::WebView;
 
 use crate::core::{
-    BookmarkStore, BrowserConfig, ConfigEvent, HintEvent, HistoryStore, HistorySync,
-    InspectorEvent, SearchEvent,
+    BookmarkStore, BrowserConfig, ConfigEvent, HintEvent, HistoryStore, HistorySync, SearchEvent,
 };
 use crate::engine::bookmarks_page::{BOOKMARKS_PAGE_URL, render_bookmarks_html};
 use crate::engine::config_page::{CONFIG_PAGE_URL, render_default_config_html};
@@ -27,7 +26,6 @@ pub struct TabViewCallbacks {
     pub on_state_changed: Rc<dyn Fn()>,
     pub on_popup_url: Rc<dyn Fn(String)>,
     pub on_hint_event: Rc<dyn Fn(u64, HintEvent)>,
-    pub on_inspector_event: Rc<dyn Fn(u64, InspectorEvent)>,
     pub on_search_event: Rc<dyn Fn(u64, SearchEvent)>,
     pub on_config_event: Rc<dyn Fn(u64, ConfigEvent)>,
     pub on_history_sync: Rc<dyn Fn(HistorySync)>,

@@ -17,7 +17,7 @@ A fast, keyboard-driven web browser vibecoded in Rust with Vim/Neovim modal inte
 - **Smooth scrolling & clean chrome:** `requestAnimationFrame`-eased scrolling (`j`/`k`/`h`/`l`, `gg`/`G`, and mouse wheel) paired with auto-hiding, hover-expanding GTK4 overlay scrollbars and a dark Tokyo Night-inspired interface.
 - **Tabs, bookmarks, history & sessions (SQLite):** Numbered tabline, wrap-around switching (`gt`/`gT`), undo closed tabs (`u`), quick bookmarking (`b` / `B`), automatic browsing history (`gh` / `:history`), and named sessions (`:w`, `:wq`, `:session`) with automatic `default` restore—all persisted in a single SQLite database at `$XDG_CONFIG_HOME/nservo/nservo.db`.
 - **Smart command bar (`:`):** Ex-style commands with automatic URL normalization (explicit schemes, `localhost`, IPv4/IPv6, bare domains) and Google Search fallback for plain text queries.
-- **Built-in Web Inspector (`wi` / `:inspect`):** Docked GTK4 developer drawer with a per-tab JavaScript Console/REPL (with `Up`/`Down` history) and a live DOM tree + computed-style inspector with element highlighting.
+- **Built-in In-Page DevTools (`wi` / `:inspect`):** CSP- and Trusted-Types-safe injected developer tools (Console/REPL with CSP-bypassing eval bridge, Elements/DOM + Computed Styles + Element Picker + live inline CSS, Network `fetch`/XHR log, Storage viewer, and custom draggable scrollbars) with zero idle overhead on tabs where it is not opened.
 - **Native HTML5 media:** Enables Servo's GStreamer backend (`media-gstreamer`) for `<video>`, `<audio>`, MSE, and WebAudio playback.
 - **GPU-first rendering with CPU fallback:** Automatically detects Linux DRM render nodes (`/dev/dri/renderD*`), prefers hardware Vulkan/GL via GTK4, falls back cleanly to Cairo on CPU-only environments, and displays the active backend in the statusline.
 - **Full Unicode, IME & clipboard support:** Bridges GTK4's `IMMulticontext` and a built-in dead-key composer so diacritics, accents, Compose sequences, and supplementary Unicode characters work cleanly in `INSERT` mode alongside `Ctrl+C`/`X`/`V`, `Ctrl+A`/`E`, and `Ctrl[+Shift]+Arrow`.
@@ -127,7 +127,7 @@ Press `:` to open the command bar and run Ex-style commands:
 | `:back` | — | Navigate back in history |
 | `:forward` | — | Navigate forward in history |
 | `:zoom <factor\|reset>` | — | Set zoom level (`0.1`–`10.0`, e.g. `:zoom 1.25`) or `reset` |
-| `:inspect` | `:inspector`, `:devtools` | Toggle the built-in Web Inspector |
+| `:inspect` | `:inspector`, `:devtools` | Toggle in-page DevTools in the active tab |
 | `:noh` | `:nohlsearch` | Clear active in-page search highlights |
 | `:w [name]` | `:write [name]` | Save open tabs as a session (defaults to `default`) |
 | `:wq [name]` | — | Save session and quit |
@@ -178,7 +178,6 @@ Key CSS selectors used by `nservo`'s chrome:
 | `.mode-badge` (`.mode-normal`, `.mode-insert`, `.mode-command`, `.mode-search`, `.mode-hint`) | Mode indicator pill in the statusline |
 | `.command-bar`, `.command-prefix`, `.command-entry` | Bottom `:` / `/` prompt bar and text entry |
 | `.completion-scroll`, `.completion-list`, `.completion-badge`, `.completion-primary`, `.completion-secondary` | Command-bar fuzzy completion popup and category badges (`.kind-bm`, `.kind-hist`, `.kind-sess`) |
-| `.inspector-panel`, `.inspector-header`, `.inspector-btn`, `.inspector-text`, `.inspector-repl`, `.inspector-dom-list` | Built-in Web Inspector drawer, console output, REPL, and DOM tree |
 | `scrollbar.page-scrollbar` (`.visible`, `.hovering`, `.vertical`, `.horizontal`) | Auto-hiding GTK4 overlay scrollbars |
 
 Restart `nservo` after editing `style.css` to apply your changes.

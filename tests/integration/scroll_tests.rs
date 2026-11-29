@@ -46,6 +46,7 @@ fn scroll_scripts_and_css_include_smooth_animation_and_handler() {
     assert!(init.contains("performance.now"));
     assert!(init.contains("behavior: 'instant'"));
     assert!(init.contains("__nservoScroll"));
+    assert!(init.contains("refresh: function()"));
 
     let css = scroll_hide_css();
     assert!(css.contains("scrollbar-width: none"));
