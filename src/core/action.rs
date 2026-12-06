@@ -1,4 +1,4 @@
-use crate::core::{LineEdge, Mode, WordDirection};
+use crate::core::{LineEdge, Mode, TabMoveTarget, WordDirection};
 
 /// High-level browser actions produced by key bindings or Ex-style commands.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +48,7 @@ pub enum BrowserAction {
     /// Tab management actions.
     NextTab,
     PrevTab,
+    MoveTab(TabMoveTarget),
     OpenStartPageInNewTab,
     OpenInCurrentTab(String),
     OpenInNewTab(String),

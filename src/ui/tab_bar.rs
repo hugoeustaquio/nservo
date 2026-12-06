@@ -5,6 +5,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::core::TabInfo;
+use crate::ui::tab_drag::TabDragState;
 
 const MAX_TAB_TITLE_CHARS: usize = 28;
 const TAB_SCROLL_MARGIN_PX: f64 = 24.0;
@@ -18,17 +19,23 @@ pub struct TabBar {
     scroller: gtk::ScrolledWindow,
     buttons: Rc<RefCell<Vec<gtk::Button>>>,
     last_focus_state: Rc<Cell<Option<(usize, usize)>>>,
+    drag: TabDragState,
     on_select: Rc<dyn Fn(usize)>,
     on_close: Rc<dyn Fn(usize)>,
 }
 
 impl TabBar {
-    pub fn new(on_select: impl Fn(usize) + 'static, on_close: impl Fn(usize) + 'static) -> Self {
+    pub fn new(
+        on_select: impl Fn(usize) + 'static,
+        on_close: impl Fn(usize) + 'static,
+        on_move: impl Fn(usize, usize) + 'static,
+    ) -> Self {
         let container = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         container.add_css_class("tab-bar");
         container.set_hexpand(true);
 
         let tabs_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        tabs_box.set_hexpand(true);
         let scroller = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::External)
             .vscrollbar_policy(gtk::PolicyType::Never)
@@ -47,6 +54,10 @@ impl TabBar {
         wire_wheel_scroll(&scroller, &adj);
         wire_overflow_sync(&adj, &left_btn, &right_btn);
 
+        let buttons = Rc::new(RefCell::new(Vec::new()));
+        let drag = TabDragState::new(buttons.clone(), tabs_box.clone(), adj, Rc::new(on_move));
+        drag.wire_drop_target();
+
         container.append(&left_btn);
         container.append(&scroller);
         container.append(&right_btn);
@@ -55,8 +66,9 @@ impl TabBar {
             container,
             tabs_box,
             scroller,
-            buttons: Rc::new(RefCell::new(Vec::new())),
+            buttons,
             last_focus_state: Rc::new(Cell::new(None)),
+            drag,
             on_select: Rc::new(on_select),
             on_close: Rc::new(on_close),
         }
@@ -95,6 +107,7 @@ impl TabBar {
                 }
             });
             button.add_controller(middle_click);
+            self.drag.attach_drag_source(&button, idx);
             self.tabs_box.append(&button);
             buttons.push(button);
         }

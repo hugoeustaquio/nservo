@@ -123,6 +123,7 @@ Press `:` to open the command bar and run Ex-style commands:
 | `:tabnew [URL\|query]` | — | Open a new tab with the starter page (`$XDG_CONFIG_HOME/nservo/startpage.html` if present, else search bar + recent bookmarks + history) or an optional URL |
 | `:tabnext` | `:tabn` | Switch to the next tab |
 | `:tabprev` | `:tabp`, `:tabprevious` | Switch to the previous tab |
+| `:tabmove [0\|N\|+N\|-N\|+\|-\|$]` | `:tabm`, `:-tabmove`, `:+tabmove` | Reorder the current tab (tabs can also be reordered by dragging with the mouse) |
 | `:tabclose` | `:tabc`, `:tc`, `:bd`, `:close` | Close the current tab |
 | `:reload` | `:r` | Reload the current tab |
 | `:back` | — | Navigate back in history |

@@ -14,6 +14,7 @@ pub mod session_controller;
 pub mod status_bar;
 pub mod style;
 pub mod tab_bar;
+mod tab_drag;
 mod tab_pages;
 mod tab_signals;
 pub mod tab_view;

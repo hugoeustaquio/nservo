@@ -15,7 +15,7 @@ pub(super) fn get_ctrl(slot: &WindowSlot) -> Option<Rc<BrowserWindow>> {
 }
 
 pub(super) fn build_tab_bar(slot: &WindowSlot) -> TabBar {
-    let (s_sel, s_close) = (slot.clone(), slot.clone());
+    let (s_sel, s_close, s_move) = (slot.clone(), slot.clone(), slot.clone());
     TabBar::new(
         move |index| {
             if let Some(ctrl) = get_ctrl(&s_sel) {
@@ -29,6 +29,12 @@ pub(super) fn build_tab_bar(slot: &WindowSlot) -> TabBar {
                 if !ctrl.tab_view.close_tab_at(index) {
                     ctrl.window.close();
                 }
+            }
+        },
+        move |from, to| {
+            if let Some(ctrl) = get_ctrl(&s_move) {
+                ctrl.exit_hint_mode_if_active();
+                ctrl.tab_view.move_tab(from, to);
             }
         },
     )

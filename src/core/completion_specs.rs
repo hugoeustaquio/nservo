@@ -36,6 +36,11 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
         description: "Switch to previous tab",
     },
     CommandSpec {
+        name: "tabmove",
+        takes_arg: false,
+        description: "Move current tab (0, N, +N, -N, $)",
+    },
+    CommandSpec {
         name: "tabclose",
         takes_arg: false,
         description: "Close current tab",

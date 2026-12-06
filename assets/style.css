@@ -37,6 +37,18 @@ button.tab-button.tab-active label {
     font-weight: bold;
 }
 
+.tab-button.tab-dragging {
+    opacity: 0.45;
+}
+
+.tab-button.tab-drop-before {
+    box-shadow: inset 2px 0 0 0 #7aa2f7;
+}
+
+.tab-button.tab-drop-after {
+    box-shadow: inset -2px 0 0 0 #7aa2f7;
+}
+
 .tab-scroll-btn {
     background-color: #1f2335;
     color: #a9b1d6;

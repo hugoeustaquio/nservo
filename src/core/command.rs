@@ -1,9 +1,9 @@
 use std::fmt;
 
-use crate::core::BrowserAction;
 use crate::core::session::{DEFAULT_SESSION_NAME, validate_session_name};
 pub use crate::core::url_norm::normalize_url;
 use crate::core::url_norm::starts_with_ascii_case;
+use crate::core::{BrowserAction, TabMoveTarget};
 
 /// Errors produced when parsing a Neovim-style command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,9 @@ pub fn parse_command(raw: &str) -> Result<BrowserAction, CommandError> {
     if trimmed.is_empty() {
         return Err(CommandError::Empty);
     }
+    if let Some(res) = try_parse_prefixed_tabmove(trimmed) {
+        return res;
+    }
 
     let mut parts = trimmed.splitn(2, char::is_whitespace);
     let name = parts.next().unwrap_or("");
@@ -56,6 +59,7 @@ pub fn parse_command(raw: &str) -> Result<BrowserAction, CommandError> {
         }
         "tabnext" | "tabn" => Ok(BrowserAction::NextTab),
         "tabprev" | "tabp" | "tabprevious" => Ok(BrowserAction::PrevTab),
+        "tabmove" | "tabm" => parse_tabmove_target(rest).map(BrowserAction::MoveTab),
         "tabclose" | "tabc" | "tc" | "bd" | "close" => Ok(BrowserAction::CloseTab),
         "reload" | "r" => Ok(BrowserAction::Reload),
         "back" => Ok(BrowserAction::GoBack),
@@ -178,4 +182,72 @@ fn parse_zoom_arg(arg: &str) -> Result<BrowserAction, CommandError> {
         ));
     }
     Ok(BrowserAction::SetZoom(factor))
+}
+
+fn try_parse_prefixed_tabmove(trimmed: &str) -> Option<Result<BrowserAction, CommandError>> {
+    let first = trimmed.as_bytes().first().copied()?;
+    if !matches!(first, b'+' | b'-' | b'$' | b'0'..=b'9') {
+        return None;
+    }
+    let prefix_len = if first == b'$' {
+        1
+    } else {
+        let mut idx = usize::from(matches!(first, b'+' | b'-'));
+        while idx < trimmed.len() && trimmed.as_bytes()[idx].is_ascii_digit() {
+            idx += 1;
+        }
+        idx
+    };
+    let prefix = &trimmed[..prefix_len];
+    let after_prefix = trimmed[prefix_len..].trim_start();
+    let mut parts = after_prefix.splitn(2, char::is_whitespace);
+    let cmd = parts.next().unwrap_or("");
+    if !matches!(cmd, "tabmove" | "tabm") {
+        return None;
+    }
+    let trailing = parts.next().map(str::trim).unwrap_or("");
+    if !trailing.is_empty() {
+        return Some(Err(CommandError::InvalidArgument(
+            "cannot specify both a prefix and an argument for :tabmove",
+        )));
+    }
+    Some(parse_tabmove_target(prefix).map(BrowserAction::MoveTab))
+}
+
+fn parse_tabmove_target(arg: &str) -> Result<TabMoveTarget, CommandError> {
+    if arg.is_empty() || arg == "$" {
+        return Ok(TabMoveTarget::End);
+    }
+    if arg == "+" {
+        return Ok(TabMoveTarget::Relative(1));
+    }
+    if arg == "-" {
+        return Ok(TabMoveTarget::Relative(-1));
+    }
+    if let Some(rest) = arg.strip_prefix('+') {
+        return parse_tabmove_count(rest).map(TabMoveTarget::Relative);
+    }
+    if let Some(rest) = arg.strip_prefix('-') {
+        return parse_tabmove_count(rest).map(|n| TabMoveTarget::Relative(-n));
+    }
+    if arg.bytes().all(|b| b.is_ascii_digit()) {
+        let n: usize = arg
+            .parse()
+            .map_err(|_| CommandError::InvalidArgument("tabmove position is out of range"))?;
+        return Ok(TabMoveTarget::After(n));
+    }
+    Err(CommandError::InvalidArgument(
+        "usage: :tabmove [N|+N|-N|+|-|$]",
+    ))
+}
+
+fn parse_tabmove_count(digits: &str) -> Result<isize, CommandError> {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(CommandError::InvalidArgument(
+            "usage: :tabmove [N|+N|-N|+|-|$]",
+        ));
+    }
+    digits
+        .parse::<isize>()
+        .map_err(|_| CommandError::InvalidArgument("tabmove offset is out of range"))
 }

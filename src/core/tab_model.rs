@@ -9,6 +9,17 @@ pub struct TabInfo {
     pub is_loading: bool,
 }
 
+/// Target position for `:tabmove` (`[N]`, `+[N]`, `-[N]`, `$`, or empty).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabMoveTarget {
+    /// Move relative to the active tab (`+`/`+N` right, `-`/`-N` left).
+    Relative(isize),
+    /// Move to appear directly after the N-th tab (`0` = first slot, `1` = second slot).
+    After(usize),
+    /// Move to the very end (last position on the far right).
+    End,
+}
+
 /// Snapshot of a recently closed tab so it can be reopened with `u`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosedTab {
@@ -155,6 +166,45 @@ impl TabModel {
         Some(removed.id)
     }
 
+    /// Move the tab at `from` to zero-based index `to` (clamped to bounds), keeping
+    /// the same active tab active. Returns `true` if the tab order changed.
+    pub fn move_tab(&mut self, from: usize, to: usize) -> bool {
+        if self.tabs.len() < 2 || from >= self.tabs.len() {
+            return false;
+        }
+        let dest = to.min(self.tabs.len() - 1);
+        if from == dest {
+            return false;
+        }
+        let tab = self.tabs.remove(from);
+        self.tabs.insert(dest, tab);
+        if self.active == from {
+            self.active = dest;
+        } else if from < self.active && self.active <= dest {
+            self.active -= 1;
+        } else if dest <= self.active && self.active < from {
+            self.active += 1;
+        }
+        true
+    }
+
+    /// Move the active tab according to a Vim `:tabmove` target.
+    /// Returns `true` if the tab order changed.
+    pub fn move_active_tab(&mut self, target: TabMoveTarget) -> bool {
+        if self.tabs.len() < 2 {
+            return false;
+        }
+        let last = self.tabs.len() - 1;
+        let dest = match target {
+            TabMoveTarget::End => last,
+            TabMoveTarget::After(n) => n.min(last),
+            TabMoveTarget::Relative(delta) => (self.active as isize)
+                .saturating_add(delta)
+                .clamp(0, last as isize) as usize,
+        };
+        self.move_tab(self.active, dest)
+    }
+
     /// Pop the most recently closed tab (LIFO) for reopening with `u`.
     pub fn pop_closed(&mut self) -> Option<ClosedTab> {
         self.closed.pop()
@@ -182,4 +232,15 @@ impl TabModel {
             tab.is_loading = is_loading;
         }
     }
+}
+
+/// Convert a drag-and-drop insertion gap (`0..=len`, before removing `from`)
+/// into the destination index for [`TabModel::move_tab`], or `None` if it is a no-op.
+pub fn resolve_drop_index(from: usize, insert_slot: usize, len: usize) -> Option<usize> {
+    if len < 2 || from >= len {
+        return None;
+    }
+    let slot = insert_slot.min(len);
+    let dest = if from < slot { slot - 1 } else { slot }.min(len - 1);
+    (dest != from).then_some(dest)
 }

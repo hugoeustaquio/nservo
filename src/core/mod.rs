@@ -64,7 +64,7 @@ pub use storage::{
     resolve_adblock_dir, resolve_config_dir, resolve_config_path, resolve_db_path,
     resolve_plugins_dir, resolve_session_data_dir, resolve_startpage_path, resolve_style_path,
 };
-pub use tab_model::{ClosedTab, TabInfo, TabModel};
+pub use tab_model::{ClosedTab, TabInfo, TabModel, TabMoveTarget, resolve_drop_index};
 pub use text_input::{
     DeadKey, DeadKeyComposer, LineEdge, WordDirection, compose_dead_key, decode_utf16_units,
     encode_utf16_units, needs_utf16_injection,

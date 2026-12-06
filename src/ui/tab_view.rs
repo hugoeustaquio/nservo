@@ -5,15 +5,14 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use servo_gtk::WebView;
 
-use crate::core::{Session, TabInfo, TabModel};
+use crate::core::{Session, TabInfo, TabModel, TabMoveTarget};
 use crate::engine::config_page::CONFIG_PAGE_URL;
 use crate::engine::web_tab::WebTab;
-use crate::ui::page_overlay::PageOverlay;
 pub use crate::ui::tab_pages::TabViewCallbacks;
 use crate::ui::tab_pages::{
-    TabEntry, config_page_if_requested, shutdown_entries, tab_stack_name, web_tab_for_url,
+    TabEntry, build_tab_entry, config_page_if_requested, shutdown_entries, tab_stack_name,
+    web_tab_for_url,
 };
-use crate::ui::tab_signals::wire_tab_signals;
 
 /// Hosts one [`WebTab`] per tab inside a [`gtk::Stack`].
 #[derive(Clone)]
@@ -129,6 +128,18 @@ impl TabView {
     pub fn prev_tab(&self) {
         let id = self.model.borrow_mut().prev_tab();
         self.activate_maybe(id);
+    }
+
+    pub fn move_active_tab(&self, target: TabMoveTarget) {
+        if self.model.borrow_mut().move_active_tab(target) {
+            (self.callbacks.on_state_changed)();
+        }
+    }
+
+    pub fn move_tab(&self, from: usize, to: usize) {
+        if self.model.borrow_mut().move_tab(from, to) {
+            (self.callbacks.on_state_changed)();
+        }
     }
 
     /// Close the active tab. Returns `true` if tabs remain open, `false` if empty.
@@ -276,23 +287,9 @@ impl TabView {
     }
 
     fn attach_web_tab(&self, id: u64, web_tab: WebTab) {
-        self.model.borrow_mut().set_loading(id, true);
-        let overlay = PageOverlay::new(&web_tab);
-        wire_tab_signals(
-            id,
-            &web_tab,
-            overlay.downgrade(),
-            &self.model,
-            &self.callbacks,
-        );
+        let entry = build_tab_entry(id, web_tab, &self.model, &self.callbacks);
         self.stack
-            .add_named(overlay.widget(), Some(&tab_stack_name(id)));
-        self.tabs.borrow_mut().insert(
-            id,
-            TabEntry {
-                tab: web_tab,
-                overlay,
-            },
-        );
+            .add_named(entry.overlay.widget(), Some(&tab_stack_name(id)));
+        self.tabs.borrow_mut().insert(id, entry);
     }
 }

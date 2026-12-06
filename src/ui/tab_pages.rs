@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -5,6 +6,7 @@ use servo_gtk::WebView;
 
 use crate::core::{
     BookmarkStore, BrowserConfig, ConfigEvent, HintEvent, HistoryStore, HistorySync, SearchEvent,
+    TabModel,
 };
 use crate::engine::bookmarks_page::{BOOKMARKS_PAGE_URL, render_bookmarks_html};
 use crate::engine::config_page::{CONFIG_PAGE_URL, render_default_config_html};
@@ -13,6 +15,7 @@ use crate::engine::new_tab_page::{START_PAGE_URL, load_start_page_html};
 use crate::engine::start_page;
 use crate::engine::web_tab::WebTab;
 use crate::ui::page_overlay::PageOverlay;
+use crate::ui::tab_signals::wire_tab_signals;
 
 #[derive(Clone)]
 pub(super) struct TabEntry {
@@ -43,6 +46,21 @@ pub(super) fn shutdown_entries(tabs: &HashMap<u64, TabEntry>) {
 
 pub(super) fn tab_stack_name(id: u64) -> String {
     format!("tab-{id}")
+}
+
+pub(super) fn build_tab_entry(
+    id: u64,
+    web_tab: WebTab,
+    model: &Rc<RefCell<TabModel>>,
+    callbacks: &TabViewCallbacks,
+) -> TabEntry {
+    model.borrow_mut().set_loading(id, true);
+    let overlay = PageOverlay::new(&web_tab);
+    wire_tab_signals(id, &web_tab, overlay.downgrade(), model, callbacks);
+    TabEntry {
+        tab: web_tab,
+        overlay,
+    }
 }
 
 pub(super) fn web_tab_for_url(url: &str) -> (&str, WebTab) {

@@ -69,6 +69,7 @@ pub const HELP_PAGE_HTML: &str = r#"<!DOCTYPE html>
     <tr><td>:Open &lt;URL|query&gt;</td><td>Open URL or Google Search in a new tab (aliases: <code>:O</code>, <code>:tabopen</code>)</td></tr>
     <tr><td>:tabnew [URL]</td><td>Open a new tab with the starter page (or optional URL/query)</td></tr>
     <tr><td>:tabnext / :tabprev</td><td>Switch to next / previous tab</td></tr>
+    <tr><td>:tabmove [0|N|+N|-N|$]</td><td>Move current tab (also <code>:-tabmove</code>, <code>:+tabmove</code>, <code>:tabm</code>, or drag tabs with the mouse)</td></tr>
     <tr><td>:tabclose</td><td>Close current tab (aliases: <code>:tc</code>, <code>:bd</code>)</td></tr>
     <tr><td>:reload / :back / :forward</td><td>Page navigation controls</td></tr>
     <tr><td>:zoom &lt;factor|reset&gt;</td><td>Set page zoom level (e.g. <code>:zoom 1.25</code>)</td></tr>

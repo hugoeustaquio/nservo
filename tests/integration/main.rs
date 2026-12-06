@@ -22,4 +22,5 @@ mod session_tests;
 mod start_page_tests;
 mod style_tests;
 mod tab_model_tests;
+mod tab_move_tests;
 mod text_input_tests;
