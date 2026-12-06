@@ -25,7 +25,7 @@ serde_json = "1"
 # Unify Servo's `media-gstreamer` feature so servo-gtk initializes Servo's
 # built-in GStreamer backend (HTML5 <video>/<audio>/MSE/WebAudio) without
 # modifying upstream servo-gtk.
-servo = { git = "https://github.com/servo/servo.git", rev = "ad7630884664244e0c6dd9e6c20df564979d92ef", default-features = false, features = ["media-gstreamer"] }
+servo = { git = "https://github.com/servo/servo.git", rev = "3a6d1e7c87b784fd7aea156530adab509ef0372c", default-features = false, features = ["media-gstreamer"] }
 servo-gtk = { git = "https://github.com/hugoeustaquio/servo-gtk" }
 
 [patch."https://github.com/hugoeustaquio/servo-gtk"]
