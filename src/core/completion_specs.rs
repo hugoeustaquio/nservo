@@ -66,6 +66,11 @@ pub(crate) const COMMAND_SPECS: &[CommandSpec] = &[
         description: "Toggle Web Inspector drawer",
     },
     CommandSpec {
+        name: "fullscreen",
+        takes_arg: false,
+        description: "Toggle fullscreen mode",
+    },
+    CommandSpec {
         name: "noh",
         takes_arg: false,
         description: "Clear in-page search highlights",

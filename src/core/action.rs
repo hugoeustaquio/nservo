@@ -64,6 +64,7 @@ pub enum BrowserAction {
     ShowHelp,
     ShowConfig,
     ToggleInspector,
+    ToggleFullscreen,
 
     /// Session, bookmark & history persistence actions.
     SaveSession(String),

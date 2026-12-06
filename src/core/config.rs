@@ -1,12 +1,12 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::core::config_specs::action_for_id;
-pub use crate::core::config_specs::{SHORTCUT_SPECS, ShortcutSpec};
+use crate::core::config_specs::{action_for_id, canonicalize_shortcut, validate_keybindings};
+pub use crate::core::config_specs::{SHORTCUT_SPECS, ShortcutSpec, parse_function_key};
 use crate::core::plugins::InstalledPlugin;
 use crate::core::{BrowserAction, default_config_path};
 
@@ -86,14 +86,15 @@ impl BrowserConfig {
                 let trimmed = val.trim();
                 if !trimmed.is_empty() {
                     cfg.keybindings
-                        .insert(spec.id.to_string(), trimmed.to_string());
+                        .insert(spec.id.to_string(), canonicalize_shortcut(trimmed));
                 }
             }
         }
         for (name, val) in plugin_overrides {
             let trimmed = val.trim();
             if !trimmed.is_empty() {
-                cfg.plugin_keybindings.insert(name, trimmed.to_string());
+                cfg.plugin_keybindings
+                    .insert(name, canonicalize_shortcut(trimmed));
             }
         }
         cfg
@@ -112,7 +113,7 @@ impl BrowserConfig {
                     continue;
                 }
                 self.plugin_keybindings
-                    .insert(p.manifest.name.clone(), trimmed.to_string());
+                    .insert(p.manifest.name.clone(), canonicalize_shortcut(trimmed));
                 if self.validate().is_err() {
                     self.plugin_keybindings.remove(&p.manifest.name);
                 }
@@ -146,9 +147,6 @@ impl BrowserConfig {
         if ua.is_empty() || !ua.bytes().all(|b| b == b'\t' || (0x20..=0x7e).contains(&b)) {
             return Err("User-Agent must be non-empty printable ASCII".to_string());
         }
-        let mut seen: HashMap<&str, String> = HashMap::new();
-        let mut single_chars: HashMap<char, String> = HashMap::new();
-        let mut prefixes: HashMap<char, String> = HashMap::new();
         let all_entries = SHORTCUT_SPECS
             .iter()
             .map(|s| (s.id.to_string(), self.key_for(s.id)))
@@ -157,42 +155,7 @@ impl BrowserConfig {
                     .iter()
                     .map(|(k, v)| (format!("plugin:{k}"), v.as_str())),
             );
-
-        for (label, seq) in all_entries {
-            let chars: Vec<char> = seq.chars().collect();
-            if chars.is_empty() || chars.len() > 2 {
-                return Err(format!("'{label}' must be 1 or 2 characters (got '{seq}')"));
-            }
-            if chars.iter().any(|c| c.is_whitespace() || c.is_control()) {
-                return Err(format!(
-                    "'{label}' cannot contain whitespace or control chars"
-                ));
-            }
-            if matches!(chars[0], '1'..='9') {
-                return Err(format!(
-                    "'{label}' cannot start with digit '{}' (reserved for counts)",
-                    chars[0]
-                ));
-            }
-            if let Some(other) = seen.insert(seq, label.clone()) {
-                return Err(format!(
-                    "Duplicate shortcut '{seq}' assigned to '{other}' and '{label}'"
-                ));
-            }
-            if chars.len() == 1 {
-                single_chars.insert(chars[0], label);
-            } else {
-                prefixes.insert(chars[0], label);
-            }
-        }
-        for (ch, single_id) in &single_chars {
-            if let Some(seq_id) = prefixes.get(ch) {
-                return Err(format!(
-                    "Shortcut '{ch}' ('{single_id}') conflicts with prefix of '{seq_id}'"
-                ));
-            }
-        }
-        Ok(())
+        validate_keybindings(all_entries)
     }
 
     /// Persist this configuration to `path` as pretty-printed JSON.
@@ -223,6 +186,9 @@ impl BrowserConfig {
             .values()
             .chain(self.plugin_keybindings.values())
         {
+            if parse_function_key(seq).is_some() {
+                continue;
+            }
             let mut chars = seq.chars();
             if let (Some(first), Some(_), None) = (chars.next(), chars.next(), chars.next()) {
                 out.insert(first);
@@ -233,12 +199,34 @@ impl BrowserConfig {
 
     /// Resolve a 1- or 2-character Normal-mode sequence to a [`BrowserAction`].
     pub fn resolve_action(&self, seq: &str, count: u32) -> Option<BrowserAction> {
-        if let Some((id, _)) = self.keybindings.iter().find(|(_, k)| k.as_str() == seq) {
+        if let Some((id, _)) = self
+            .keybindings
+            .iter()
+            .find(|(_, k)| parse_function_key(k).is_none() && k.as_str() == seq)
+        {
             return action_for_id(id, count);
         }
         self.plugin_keybindings
             .iter()
-            .find(|(_, k)| k.as_str() == seq)
+            .find(|(_, k)| parse_function_key(k).is_none() && k.as_str() == seq)
+            .map(|(name, _)| BrowserAction::RunPlugin {
+                name: name.clone(),
+                args: String::new(),
+            })
+    }
+
+    /// Resolve a named function key (`F1`–`F12`) to a [`BrowserAction`].
+    pub fn resolve_function_key(&self, num: u8, count: u32) -> Option<BrowserAction> {
+        if let Some((id, _)) = self
+            .keybindings
+            .iter()
+            .find(|(_, k)| parse_function_key(k) == Some(num))
+        {
+            return action_for_id(id, count);
+        }
+        self.plugin_keybindings
+            .iter()
+            .find(|(_, k)| parse_function_key(k) == Some(num))
             .map(|(name, _)| BrowserAction::RunPlugin {
                 name: name.clone(),
                 args: String::new(),

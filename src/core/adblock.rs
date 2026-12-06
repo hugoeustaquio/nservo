@@ -3,12 +3,13 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::core::adblock_cosmetic::CosmeticStore;
 use crate::core::adblock_match::{
     NetworkRule, base_domain, build_network_rule, extract_host, extract_pure_domain,
-    is_exempt_scheme, is_safe_css_selector, matches_domain_set, parse_hosts_line, parse_options,
-    split_options,
+    is_exempt_scheme, matches_domain_set, parse_hosts_line, parse_options, split_options,
 };
 
+pub use crate::core::adblock_cosmetic::MAX_GLOBAL_COMPLEX_COSMETIC_RULES;
 pub use crate::core::adblock_match::{
     TYPE_DOCUMENT, TYPE_FONT, TYPE_IMAGE, TYPE_MEDIA, TYPE_OTHER, TYPE_SCRIPT, TYPE_STYLESHEET,
     TYPE_SUBDOCUMENT, TYPE_XHR, destination_to_type_mask,
@@ -22,7 +23,7 @@ pub struct AdblockFilter {
     allowed_domains: HashSet<String>,
     block_rules: Vec<NetworkRule>,
     allow_rules: Vec<NetworkRule>,
-    cosmetic_selectors: Vec<String>,
+    cosmetics: CosmeticStore,
     rule_count: usize,
 }
 
@@ -108,8 +109,8 @@ impl AdblockFilter {
         self.rule_count
     }
 
-    pub fn cosmetic_selectors(&self) -> &[String] {
-        &self.cosmetic_selectors
+    pub fn cosmetic_selectors(&self) -> Vec<&str> {
+        self.cosmetics.global_selectors_iter().collect()
     }
 
     /// Parse all lines of an ABP-like (or hosts-style) filter list into this engine.
@@ -130,22 +131,11 @@ impl AdblockFilter {
             self.rule_count += 1;
             return;
         }
-        if line.starts_with('#') {
-            if let Some(sel) = line.strip_prefix("##")
-                && is_safe_css_selector(sel)
-            {
-                self.cosmetic_selectors.push(sel.trim().to_string());
+        let (consumed, added) = self.cosmetics.try_add_line(line);
+        if consumed {
+            if added {
                 self.rule_count += 1;
             }
-            return;
-        }
-        if line.contains("##")
-            || line.contains("#@#")
-            || line.contains("#?#")
-            || line.contains("#%#")
-            || line.contains("#$#")
-            || line.contains("#@$#")
-        {
             return;
         }
 
@@ -230,10 +220,16 @@ impl AdblockFilter {
 
     /// Build a capped CSS stylesheet hiding global `##selector` cosmetic rules.
     pub fn cosmetic_css(&self, max_rules: usize) -> String {
-        let mut css = String::new();
-        for sel in self.cosmetic_selectors.iter().take(max_rules) {
-            let _ = writeln!(&mut css, "{sel} {{ display: none !important; }}");
-        }
-        css
+        self.cosmetics.global_css(max_rules)
+    }
+
+    /// Build the global cosmetic stylesheet excluding any rules excepted for `host`.
+    pub fn global_cosmetic_css_for_host(&self, host: &str, max_rules: usize) -> String {
+        self.cosmetics.global_css_for_host(host, max_rules)
+    }
+
+    /// Build the per-site CSS stylesheet containing only domain-scoped rules for `host`.
+    pub fn site_cosmetic_css_for_host(&self, host: &str) -> String {
+        self.cosmetics.site_css_for_host(host)
     }
 }

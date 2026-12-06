@@ -48,6 +48,7 @@ pub const HELP_PAGE_HTML: &str = r#"<!DOCTYPE html>
     <tr><td>go</td><td>Edit current page URL in Command mode (<code>:open &lt;URL&gt;</code>)</td></tr>
     <tr><td>gh</td><td>Open browsing history (<code>about:history</code>)</td></tr>
     <tr><td>wi</td><td>Toggle built-in Web Inspector (JS Console/REPL &amp; DOM Inspector)</td></tr>
+    <tr><td>F11</td><td>Toggle fullscreen mode</td></tr>
     <tr><td>f / F</td><td>Show letter hints on links/inputs (<code>f</code> current tab, <code>F</code> open link in new tab)</td></tr>
     <tr><td>/</td><td>Search text in the current page (smartcase)</td></tr>
     <tr><td>n / N</td><td>Jump to next / previous search result</td></tr>
@@ -72,6 +73,7 @@ pub const HELP_PAGE_HTML: &str = r#"<!DOCTYPE html>
     <tr><td>:reload / :back / :forward</td><td>Page navigation controls</td></tr>
     <tr><td>:zoom &lt;factor|reset&gt;</td><td>Set page zoom level (e.g. <code>:zoom 1.25</code>)</td></tr>
     <tr><td>:inspect</td><td>Toggle built-in JS Console &amp; DOM Inspector (shortcut: <code>wi</code>)</td></tr>
+    <tr><td>:fullscreen</td><td>Toggle fullscreen mode (shortcut: <code>F11</code>, alias: <code>:fs</code>)</td></tr>
     <tr><td>:noh</td><td>Clear active search highlights (or press <code>Esc</code> in Normal mode)</td></tr>
     <tr><td>:w [name]</td><td>Save current tabs as session (defaults to <code>default</code>)</td></tr>
     <tr><td>:wq [name]</td><td>Save session and quit</td></tr>

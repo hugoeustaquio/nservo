@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 
 pub(crate) use crate::core::adblock_parse::{
-    ParsedOptions, extract_pure_domain, is_safe_css_selector, parse_hosts_line, parse_options,
-    split_options,
+    ParsedOptions, extract_pure_domain, parse_hosts_line, parse_options, split_options,
 };
 pub use crate::core::adblock_parse::{
     TYPE_DOCUMENT, TYPE_FONT, TYPE_IMAGE, TYPE_MEDIA, TYPE_OTHER, TYPE_SCRIPT, TYPE_STYLESHEET,
@@ -210,7 +209,7 @@ pub(crate) fn base_domain(host: &str) -> String {
     }
 }
 
-fn host_matches_domain(host: &str, domain: &str) -> bool {
+pub(crate) fn host_matches_domain(host: &str, domain: &str) -> bool {
     let h = host.to_ascii_lowercase();
     h == domain
         || (h.len() > domain.len()

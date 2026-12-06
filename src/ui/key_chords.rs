@@ -90,12 +90,30 @@ pub(super) fn translate_key(keyval: gdk::Key) -> KeyInput {
         KeyInput::Escape
     } else if keyval == gdk::Key::BackSpace {
         KeyInput::Backspace
-    } else if keyval == gdk::Key::F5 {
-        KeyInput::Reload
+    } else if let Some(num) = function_key_number(keyval) {
+        KeyInput::Function(num)
     } else if let Some(ch) = keyval.to_unicode() {
         KeyInput::Char(ch)
     } else {
         KeyInput::Other
+    }
+}
+
+fn function_key_number(keyval: gdk::Key) -> Option<u8> {
+    match keyval {
+        gdk::Key::F1 => Some(1),
+        gdk::Key::F2 => Some(2),
+        gdk::Key::F3 => Some(3),
+        gdk::Key::F4 => Some(4),
+        gdk::Key::F5 => Some(5),
+        gdk::Key::F6 => Some(6),
+        gdk::Key::F7 => Some(7),
+        gdk::Key::F8 => Some(8),
+        gdk::Key::F9 => Some(9),
+        gdk::Key::F10 => Some(10),
+        gdk::Key::F11 => Some(11),
+        gdk::Key::F12 => Some(12),
+        _ => None,
     }
 }
 

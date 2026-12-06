@@ -18,6 +18,7 @@ pub enum KeyInput {
     Escape,
     Backspace,
     Reload,
+    Function(u8),
     Char(char),
     Other,
 }
@@ -179,6 +180,11 @@ impl KeyMapper {
         match input {
             KeyInput::Escape => KeyOutcome::Action(BrowserAction::ClearSearch),
             KeyInput::Reload => KeyOutcome::Action(BrowserAction::Reload),
+            KeyInput::Function(num) => match self.config.resolve_function_key(num, count) {
+                Some(action) => KeyOutcome::Action(action),
+                None if num == 5 => KeyOutcome::Action(BrowserAction::Reload),
+                None => KeyOutcome::Consumed,
+            },
             KeyInput::Char(ch) if self.prefixes.contains(&ch) => {
                 self.pending = Some(PendingState {
                     kind: PendingKind::Prefix(ch),
@@ -215,6 +221,10 @@ impl KeyMapper {
         self.pending = None;
         match input {
             KeyInput::Escape => KeyOutcome::Action(BrowserAction::EnterMode(Mode::Normal)),
+            KeyInput::Function(num) => self
+                .config
+                .resolve_function_key(num, 1)
+                .map_or(KeyOutcome::PassThrough, KeyOutcome::Action),
             _ => KeyOutcome::PassThrough,
         }
     }
@@ -223,6 +233,10 @@ impl KeyMapper {
         self.pending = None;
         match input {
             KeyInput::Escape => KeyOutcome::Action(BrowserAction::EnterMode(Mode::Normal)),
+            KeyInput::Function(num) => self
+                .config
+                .resolve_function_key(num, 1)
+                .map_or(KeyOutcome::PassThrough, KeyOutcome::Action),
             _ => KeyOutcome::PassThrough,
         }
     }
@@ -232,6 +246,10 @@ impl KeyMapper {
         match input {
             KeyInput::Escape => KeyOutcome::Action(BrowserAction::EnterMode(Mode::Normal)),
             KeyInput::Backspace => KeyOutcome::Action(BrowserAction::HintBackspace),
+            KeyInput::Function(num) => self
+                .config
+                .resolve_function_key(num, 1)
+                .map_or(KeyOutcome::Consumed, KeyOutcome::Action),
             KeyInput::Char(ch) if ch.is_ascii_alphabetic() => {
                 KeyOutcome::Action(BrowserAction::HintChar(ch.to_ascii_lowercase()))
             }

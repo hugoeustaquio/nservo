@@ -7,7 +7,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::core::{
-    BrowserAction, BrowserConfig, KEY_SEQUENCE_TIMEOUT, KeyMapper, KeyOutcome, Mode,
+    BrowserAction, BrowserConfig, KEY_SEQUENCE_TIMEOUT, KeyInput, KeyMapper, KeyOutcome, Mode,
 };
 use crate::ui::im_bridge::{ImBridge, ImOutcome};
 use crate::ui::key_chords::{
@@ -138,11 +138,21 @@ impl KeyHandler {
             return glib::Propagation::Proceed;
         }
 
-        // In Insert mode, Escape returns to Normal; everything else goes through
-        // the IME / UTF-16 dead-key bridge before reaching servo-gtk.
+        // In Insert mode, Escape returns to Normal and bound function keys (e.g. F11)
+        // still fire; everything else goes through the IME / UTF-16 dead-key bridge.
         if current_mode == Mode::Insert {
             if keyval == gdk::Key::Escape {
                 (callbacks.on_action)(BrowserAction::EnterMode(Mode::Normal));
+                return glib::Propagation::Stop;
+            }
+            let input = translate_key(keyval);
+            if matches!(input, KeyInput::Function(_))
+                && let KeyOutcome::Action(action) = self
+                    .mapper
+                    .borrow_mut()
+                    .handle_key(current_mode, input, Instant::now())
+            {
+                (callbacks.on_action)(action);
                 return glib::Propagation::Stop;
             }
             let event = controller.current_event();

@@ -205,3 +205,51 @@ fn insert_and_command_modes_pass_through_except_escape() {
         KeyOutcome::Action(BrowserAction::EnterMode(Mode::Normal))
     );
 }
+
+#[test]
+fn f11_toggles_fullscreen_across_modes_and_f5_reloads_in_normal_mode() {
+    let mut mapper = KeyMapper::new();
+    let now = Instant::now();
+
+    for mode in [
+        Mode::Normal,
+        Mode::Insert,
+        Mode::Command,
+        Mode::Search,
+        Mode::Hint,
+    ] {
+        assert_eq!(
+            mapper.handle_key(mode, KeyInput::Function(11), now),
+            KeyOutcome::Action(BrowserAction::ToggleFullscreen),
+            "F11 should toggle fullscreen in {mode:?}"
+        );
+    }
+
+    // Default F5 reloads in Normal mode and passes through in Insert/Command modes.
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Function(5), now),
+        KeyOutcome::Action(BrowserAction::Reload)
+    );
+    assert_eq!(
+        mapper.handle_key(Mode::Insert, KeyInput::Function(5), now),
+        KeyOutcome::PassThrough
+    );
+    assert_eq!(
+        mapper.handle_key(Mode::Command, KeyInput::Function(5), now),
+        KeyOutcome::PassThrough
+    );
+    // Unbound function keys do not intercept Insert/Command input.
+    assert_eq!(
+        mapper.handle_key(Mode::Insert, KeyInput::Function(2), now),
+        KeyOutcome::PassThrough
+    );
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Function(2), now),
+        KeyOutcome::Consumed
+    );
+    // Single-char 'F' (hints_new_tab) still fires immediately without colliding with F11.
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Char('F'), now),
+        KeyOutcome::Action(BrowserAction::StartHints { new_tab: true })
+    );
+}

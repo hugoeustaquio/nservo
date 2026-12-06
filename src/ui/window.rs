@@ -103,6 +103,15 @@ impl BrowserWindow {
             }
         });
 
+        let slot_fs = controller_slot.clone();
+        window.connect_fullscreened_notify(move |win| {
+            if let Some(ctrl) = get_ctrl(&slot_fs) {
+                let show_chrome = !win.is_fullscreen();
+                ctrl.tab_bar.widget().set_visible(show_chrome);
+                ctrl.status_bar.widget().set_visible(show_chrome);
+            }
+        });
+
         let slot_cleanup = controller_slot;
         window.connect_close_request(move |_| {
             if let Some(ctrl) = slot_cleanup.borrow_mut().take() {
@@ -175,6 +184,14 @@ impl BrowserWindow {
         }
 
         self.sync_chrome();
+    }
+
+    pub(super) fn toggle_fullscreen(&self) {
+        if self.window.is_fullscreen() {
+            self.window.unfullscreen();
+        } else {
+            self.window.fullscreen();
+        }
     }
 
     pub(super) fn exit_hint_mode_if_active(&self) {

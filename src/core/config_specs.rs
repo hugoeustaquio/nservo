@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::core::{BrowserAction, Mode};
 
 /// Metadata describing one customizable Normal-mode keyboard shortcut.
@@ -173,7 +175,87 @@ pub const SHORTCUT_SPECS: &[ShortcutSpec] = &[
         category: "Library & Tools",
         description: "Toggle Web Inspector drawer",
     },
+    ShortcutSpec {
+        id: "fullscreen",
+        default_key: "F11",
+        category: "Window",
+        description: "Toggle fullscreen mode",
+    },
 ];
+
+/// Parse a named function key (`F1`–`F12`, case-insensitive) into its number `1..=12`.
+pub fn parse_function_key(seq: &str) -> Option<u8> {
+    let rest = seq.strip_prefix('F').or_else(|| seq.strip_prefix('f'))?;
+    if rest.is_empty() || rest.starts_with('0') || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let num: u8 = rest.parse().ok()?;
+    (1..=12).contains(&num).then_some(num)
+}
+
+/// Canonicalize a trimmed shortcut string (`f11` -> `F11`, other bindings unchanged).
+pub(crate) fn canonicalize_shortcut(seq: &str) -> String {
+    match parse_function_key(seq) {
+        Some(num) => format!("F{num}"),
+        None => seq.to_string(),
+    }
+}
+
+/// Validate a sequence of `(label, shortcut)` bindings for syntax, duplicates, and prefix clashes.
+pub(crate) fn validate_keybindings<'a>(
+    entries: impl Iterator<Item = (String, &'a str)>,
+) -> Result<(), String> {
+    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut single_chars: HashMap<char, String> = HashMap::new();
+    let mut prefixes: HashMap<char, String> = HashMap::new();
+
+    for (label, seq) in entries {
+        if let Some(fn_num) = parse_function_key(seq) {
+            let canon = format!("F{fn_num}");
+            if let Some(other) = seen.insert(canon.clone(), label.clone()) {
+                return Err(format!(
+                    "Duplicate shortcut '{canon}' assigned to '{other}' and '{label}'"
+                ));
+            }
+            continue;
+        }
+        let chars: Vec<char> = seq.chars().collect();
+        if chars.is_empty() || chars.len() > 2 {
+            return Err(format!(
+                "'{label}' must be 1–2 characters or F1–F12 (got '{seq}')"
+            ));
+        }
+        if chars.iter().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(format!(
+                "'{label}' cannot contain whitespace or control chars"
+            ));
+        }
+        if matches!(chars[0], '1'..='9') {
+            return Err(format!(
+                "'{label}' cannot start with digit '{}' (reserved for counts)",
+                chars[0]
+            ));
+        }
+        if let Some(other) = seen.insert(seq.to_string(), label.clone()) {
+            return Err(format!(
+                "Duplicate shortcut '{seq}' assigned to '{other}' and '{label}'"
+            ));
+        }
+        if chars.len() == 1 {
+            single_chars.insert(chars[0], label);
+        } else {
+            prefixes.insert(chars[0], label);
+        }
+    }
+    for (ch, single_id) in &single_chars {
+        if let Some(seq_id) = prefixes.get(ch) {
+            return Err(format!(
+                "Shortcut '{ch}' ('{single_id}') conflicts with prefix of '{seq_id}'"
+            ));
+        }
+    }
+    Ok(())
+}
 
 pub(crate) fn action_for_id(id: &str, count: u32) -> Option<BrowserAction> {
     Some(match id {
@@ -204,6 +286,7 @@ pub(crate) fn action_for_id(id: &str, count: u32) -> Option<BrowserAction> {
         "show_bookmarks" => BrowserAction::ShowBookmarks,
         "show_history" => BrowserAction::ShowHistory(None),
         "toggle_inspector" => BrowserAction::ToggleInspector,
+        "fullscreen" => BrowserAction::ToggleFullscreen,
         _ => return None,
     })
 }

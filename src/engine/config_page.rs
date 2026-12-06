@@ -78,7 +78,7 @@ pub fn render_config_html(
   <td class="id-col"><code>{id}</code></td>
   <td class="desc-col">{desc}</td>
   <td class="def-col"><code>{def}</code></td>
-  <td class="val-col"><input class="key-input" type="text" maxlength="2" data-id="{id}" data-default="{def}" value="{cur}"></td>
+  <td class="val-col"><input class="key-input" type="text" maxlength="3" data-id="{id}" data-default="{def}" value="{cur}"></td>
 </tr>"#
         );
     }
@@ -106,7 +106,7 @@ pub fn render_config_html(
   <td class="id-col"><code>plugin:{id}</code></td>
   <td class="desc-col">{desc}</td>
   <td class="def-col"><code>{def}</code></td>
-  <td class="val-col"><input class="key-input plugin-key-input" type="text" maxlength="2" data-plugin="{id}" data-default="{def}" value="{cur}"></td>
+  <td class="val-col"><input class="key-input plugin-key-input" type="text" maxlength="3" data-plugin="{id}" data-default="{def}" value="{cur}"></td>
 </tr>"#
             );
         }
@@ -167,7 +167,7 @@ pub fn render_config_html(
 <body>
 <main>
   <h1>nservo — about:config</h1>
-  <p class="subtitle">Saved to <code>{path_html}</code>. Press <code>i</code> (or click an input) to edit preferences and 1–2 char Normal-mode shortcuts; shortcuts apply immediately and User-Agent applies to new tabs.</p>
+  <p class="subtitle">Saved to <code>{path_html}</code>. Press <code>i</code> (or click an input) to edit preferences and 1–2 char or <code>F1</code>–<code>F12</code> shortcuts; shortcuts apply immediately and User-Agent applies to new tabs.</p>
   <div id="banner"></div>
   <div class="toolbar">
     <input id="filter" class="filter" type="search" placeholder="Filter preferences by name, value, or description...">

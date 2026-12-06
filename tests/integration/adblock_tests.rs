@@ -96,6 +96,9 @@ fn abp_filter_blocks_domains_patterns_options_and_respects_allowlists() {
 @@||google.com^$generichide
 example.com#%#//scriptlet('abort-on-property-read')
 ##.ad-banner
+###top-ad
+news.com,~exempt.news.com##.sponsored-slot
+news.com#@#.ad-banner
 ##div:-abp-has(.sponsored)
 ",
     );
@@ -153,10 +156,21 @@ example.com#%#//scriptlet('abort-on-property-read')
     assert!(!filter.should_block("about:blank", None, TYPE_DOCUMENT));
     assert!(!filter.should_block("data:text/html,<h1>Hi</h1>", None, TYPE_DOCUMENT));
 
-    // Cosmetic CSS keeps valid selectors and skips procedural :-abp- extensions.
+    // Cosmetic CSS keeps valid selectors (grouping simple #id/.class), skips :-abp- extensions,
+    // and enforces domain-scoped hides + #@# exceptions.
     let css = filter.cosmetic_css(100);
-    assert!(css.contains(".ad-banner { display: none !important; }"));
+    assert!(css.contains(".ad-banner,#top-ad { display: none !important; }"));
     assert!(!css.contains(":-abp-has"));
+    let news_site = filter.site_cosmetic_css_for_host("www.news.com");
+    assert!(news_site.contains(".sponsored-slot { display: none !important; }"));
+    assert!(
+        filter
+            .site_cosmetic_css_for_host("exempt.news.com")
+            .is_empty()
+    );
+    let news_global = filter.global_cosmetic_css_for_host("www.news.com", 100);
+    assert!(!news_global.contains(".ad-banner"));
+    assert!(news_global.contains("#top-ad"));
     assert_eq!(destination_to_type_mask("Script"), TYPE_SCRIPT);
     assert_eq!(destination_to_type_mask("Image"), TYPE_IMAGE);
 }

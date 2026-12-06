@@ -62,6 +62,7 @@ pub fn parse_command(raw: &str) -> Result<BrowserAction, CommandError> {
         "forward" => Ok(BrowserAction::GoForward),
         "zoom" => parse_zoom_arg(rest),
         "inspect" | "inspector" | "devtools" => Ok(BrowserAction::ToggleInspector),
+        "fullscreen" | "fs" => Ok(BrowserAction::ToggleFullscreen),
         "noh" | "nohlsearch" => Ok(BrowserAction::ClearSearch),
         "help" | "h" => Ok(BrowserAction::ShowHelp),
         "config" => Ok(BrowserAction::ShowConfig),

@@ -79,7 +79,7 @@ pub(crate) fn parse_options(raw: Option<&str>) -> Option<ParsedOptions> {
             "third-party" | "3p" => opts.third_party = Some(!neg),
             "first-party" | "1p" => opts.third_party = Some(neg),
             "match-case" => opts.match_case = !neg,
-            "important" | "all" => {}
+            "collapse" | "important" | "all" => {}
             other => {
                 if let Some(bit) = option_type_bit(other) {
                     if neg {
@@ -126,12 +126,74 @@ pub(crate) fn parse_hosts_line(line: &str) -> Option<String> {
 pub(crate) fn is_safe_css_selector(sel: &str) -> bool {
     let s = sel.trim();
     !s.is_empty()
-        && !s.contains(['{', '}'])
+        && !s.contains(['{', '}', '\n', '\r'])
         && !s.contains(":-abp-")
         && !s.contains(":has-text(")
         && !s.contains(":xpath(")
         && !s.contains("+js(")
         && !s.contains(":style(")
+        && !s.contains(":upward(")
+        && !s.contains(":remove(")
+        && !s.contains(":matches-css(")
+        && !s.contains(":matches-path(")
+        && !s.contains(":watch-attr(")
+}
+
+pub(crate) fn is_simple_css_selector(sel: &str) -> bool {
+    let bytes = sel.as_bytes();
+    if bytes.len() < 2 || (bytes[0] != b'#' && bytes[0] != b'.') {
+        return false;
+    }
+    let rest_start = match bytes[1] {
+        b'a'..=b'z' | b'A'..=b'Z' | b'_' => 2,
+        b'-' => {
+            if bytes.len() < 3 || !(bytes[2].is_ascii_alphabetic() || bytes[2] == b'_') {
+                return false;
+            }
+            3
+        }
+        _ => return false,
+    };
+    bytes[rest_start..]
+        .iter()
+        .all(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+pub(crate) fn split_cosmetic_rule<'a>(line: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
+    let (left, right) = line.split_once(sep)?;
+    let domains = left.trim();
+    if !domains.is_empty()
+        && !domains.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'~' | b',' | b' ' | b'\t')
+        })
+    {
+        return None;
+    }
+    Some((domains, right))
+}
+
+pub(crate) fn parse_cosmetic_domains(raw: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let mut includes = Vec::new();
+    let mut excludes = Vec::new();
+    for tok in raw.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+        let (neg, dom) = match tok.strip_prefix('~') {
+            Some(rest) => (true, rest.trim()),
+            None => (false, tok),
+        };
+        if dom.is_empty() || !dom.contains('.') {
+            return None;
+        }
+        let lower = dom.to_ascii_lowercase();
+        if neg {
+            excludes.push(lower);
+        } else {
+            includes.push(lower);
+        }
+    }
+    if includes.is_empty() && excludes.is_empty() {
+        return None;
+    }
+    Some((includes, excludes))
 }
 
 pub(crate) fn extract_pure_domain(pattern: &str) -> Option<String> {

@@ -7,7 +7,7 @@ use std::time::Instant;
 use nservo::core::{
     BrowserAction, BrowserConfig, CompletionSources, ConfigEvent, DEFAULT_USER_AGENT, KeyInput,
     KeyMapper, KeyOutcome, Mode, complete_command_input, parse_command, parse_config_message,
-    resolve_config_path,
+    parse_function_key, resolve_config_path,
 };
 use nservo::engine::config_page::{
     CONFIG_MESSAGE_HANDLER, config_feedback_script, render_config_html,
@@ -216,6 +216,80 @@ fn user_agent_defaults_to_nservo_version_and_supports_override() {
             .with_user_agent(Some("NServo café"))
             .validate()
             .is_err()
+    );
+
+    if let Some(dir) = path.parent() {
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn fullscreen_shortcut_defaults_to_f11_and_supports_function_key_or_sequence_overrides() {
+    let path = temp_config_path("fullscreen");
+    let def = BrowserConfig::default();
+    assert_eq!(def.key_for("fullscreen"), "F11");
+    assert!(def.validate().is_ok());
+    assert_eq!(parse_function_key("F11"), Some(11));
+    assert_eq!(parse_function_key("f1"), Some(1));
+    assert_eq!(parse_function_key("F0"), None);
+    assert_eq!(parse_function_key("F13"), None);
+
+    // about:config renders the fullscreen option with maxlength="3" and default F11.
+    let html = render_config_html(&def, &path, &[]);
+    assert!(html.contains(r#"data-id="fullscreen""#));
+    assert!(html.contains(r#"data-default="F11""#));
+    assert!(html.contains(r#"maxlength="3""#));
+
+    // Lowercase function keys canonicalize cleanly via about:config save message.
+    let save_msg = r#"{"action":"save","keybindings":{"fullscreen":"f10"}}"#;
+    let parsed = match parse_config_message(save_msg) {
+        Some(ConfigEvent::Save(cfg)) => cfg,
+        other => panic!("expected Save event, got {other:?}"),
+    };
+    assert_eq!(parsed.key_for("fullscreen"), "F10");
+    parsed.save(&path).expect("save F10 fullscreen override");
+    let reloaded = BrowserConfig::load(&path);
+    assert_eq!(reloaded.key_for("fullscreen"), "F10");
+
+    // Duplicate function keys (even differing in case) and out-of-range keys fail validation.
+    let mut dup_fn = BrowserConfig::default();
+    dup_fn
+        .keybindings
+        .insert("toggle_inspector".to_string(), "f11".to_string());
+    assert!(dup_fn.validate().is_err());
+
+    let mut invalid_fn = BrowserConfig::default();
+    invalid_fn
+        .keybindings
+        .insert("fullscreen".to_string(), "F13".to_string());
+    assert!(invalid_fn.validate().is_err());
+
+    // Function keys (e.g. F5) never collide with single-char 'F' (hints_new_tab).
+    let mut f5_cfg = BrowserConfig::default();
+    f5_cfg
+        .keybindings
+        .insert("fullscreen".to_string(), "F5".to_string());
+    assert!(f5_cfg.validate().is_ok());
+
+    // Rebinding fullscreen to a Normal-mode 2-char chord works and releases F11.
+    let mut seq_cfg = BrowserConfig::default();
+    seq_cfg
+        .keybindings
+        .insert("fullscreen".to_string(), "wf".to_string());
+    assert!(seq_cfg.validate().is_ok());
+    let mut mapper = KeyMapper::with_config(seq_cfg);
+    let now = Instant::now();
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Function(11), now),
+        KeyOutcome::Consumed
+    );
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Char('w'), now),
+        KeyOutcome::Pending("w".to_string())
+    );
+    assert_eq!(
+        mapper.handle_key(Mode::Normal, KeyInput::Char('f'), now),
+        KeyOutcome::Action(BrowserAction::ToggleFullscreen)
     );
 
     if let Some(dir) = path.parent() {

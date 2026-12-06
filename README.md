@@ -92,6 +92,7 @@ cargo run --release -- https://servo.org
 | `H` / `L` | History back / forward |
 | `r` / `F5` | Reload current tab |
 | `wi` | Toggle built-in Web Inspector (JS Console/REPL & DOM Inspector) |
+| `F11` | Toggle fullscreen mode (hides tabline and statusline) |
 | `i` | Enter **INSERT** mode |
 | `:` | Enter **COMMAND** mode |
 | `Ctrl+C` | Copy selected text to the system clipboard |
@@ -128,6 +129,7 @@ Press `:` to open the command bar and run Ex-style commands:
 | `:forward` | — | Navigate forward in history |
 | `:zoom <factor\|reset>` | — | Set zoom level (`0.1`–`10.0`, e.g. `:zoom 1.25`) or `reset` |
 | `:inspect` | `:inspector`, `:devtools` | Toggle in-page DevTools in the active tab |
+| `:fullscreen` | `:fs` | Toggle fullscreen mode (shortcut: `F11`) |
 | `:noh` | `:nohlsearch` | Clear active in-page search highlights |
 | `:w [name]` | `:write [name]` | Save open tabs as a session (defaults to `default`) |
 | `:wq [name]` | — | Save session and quit |
@@ -187,7 +189,7 @@ Restart `nservo` after editing `style.css` to apply your changes.
 Preferences and Normal-mode keyboard shortcuts can be customized either by editing `$XDG_CONFIG_HOME/nservo/config.json` (fallback: `$HOME/.config/nservo/config.json`) directly or interactively inside the browser at **`about:config`** (via `:config` or `:open about:config`).
 
 - **`user_agent`**: Defaults to `NServo <version> powered by Servo` (e.g. `NServo 0.1.0 powered by Servo`). Override it to any custom User-Agent string if a site requires a specific browser header (applies to newly opened tabs).
-- **`keybindings` & `plugin_keybindings`**: Validated on save (1–2 characters, no duplicates or prefix collisions), persisted to `config.json`, and applied immediately without restarting `nservo`.
+- **`keybindings` & `plugin_keybindings`**: Validated on save (1–2 characters or `F1`–`F12`, no duplicates or prefix collisions), persisted to `config.json`, and applied immediately without restarting `nservo`.
 
 ### Plugins (`$XDG_CONFIG_HOME/nservo/plugins/`)
 

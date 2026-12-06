@@ -131,6 +131,7 @@ impl BrowserWindow {
                     tab.toggle_devtools();
                 }
             }
+            BrowserAction::ToggleFullscreen => self.toggle_fullscreen(),
             BrowserAction::SaveSession(name) => {
                 self.sessions.save(&self.tab_view, &self.status_bar, &name);
             }

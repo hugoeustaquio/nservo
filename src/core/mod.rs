@@ -1,5 +1,6 @@
 pub mod action;
 pub mod adblock;
+mod adblock_cosmetic;
 mod adblock_match;
 mod adblock_parse;
 pub mod bookmarks;
@@ -35,7 +36,7 @@ pub use completion::{
 };
 pub use config::{
     BrowserConfig, ConfigEvent, DEFAULT_USER_AGENT, SHORTCUT_SPECS, ShortcutSpec,
-    parse_config_message,
+    parse_config_message, parse_function_key,
 };
 pub use hints::{HintEvent, generate_hint_labels, parse_hint_message};
 pub use history::{

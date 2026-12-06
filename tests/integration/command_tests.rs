@@ -66,6 +66,11 @@ fn navigation_and_tab_commands_parse() {
         parse_command(":devtools"),
         Ok(BrowserAction::ToggleInspector)
     );
+    assert_eq!(
+        parse_command(":fullscreen"),
+        Ok(BrowserAction::ToggleFullscreen)
+    );
+    assert_eq!(parse_command(":fs"), Ok(BrowserAction::ToggleFullscreen));
     assert_eq!(parse_command(":help"), Ok(BrowserAction::ShowHelp));
     assert_eq!(parse_command(":q"), Ok(BrowserAction::Quit));
 }
