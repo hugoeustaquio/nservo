@@ -85,8 +85,14 @@ impl BrowserWindow {
             | BrowserAction::ScrollRight(_)
             | BrowserAction::ScrollTop
             | BrowserAction::ScrollBottom => {}
-            BrowserAction::NextTab => self.tab_view.next_tab(),
-            BrowserAction::PrevTab => self.tab_view.prev_tab(),
+            BrowserAction::NextTab => {
+                self.tab_view.next_tab();
+                self.tab_bar.notify_tab_switched();
+            }
+            BrowserAction::PrevTab => {
+                self.tab_view.prev_tab();
+                self.tab_bar.notify_tab_switched();
+            }
             BrowserAction::MoveTab(target) => self.tab_view.move_active_tab(target),
             BrowserAction::OpenStartPageInNewTab => {
                 let html = new_tab_page::load_start_page_html();

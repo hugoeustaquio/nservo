@@ -1,10 +1,11 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Instant;
 
 use gtk::glib;
 use gtk::prelude::*;
 
-use crate::core::TabInfo;
+use crate::core::{TAB_BAR_SWITCHING_DURATION, TabBarVisibility, TabBarVisibilityState, TabInfo};
 use crate::ui::tab_drag::TabDragState;
 
 const MAX_TAB_TITLE_CHARS: usize = 28;
@@ -19,6 +20,8 @@ pub struct TabBar {
     scroller: gtk::ScrolledWindow,
     buttons: Rc<RefCell<Vec<gtk::Button>>>,
     last_focus_state: Rc<Cell<Option<(usize, usize)>>>,
+    visibility: Rc<RefCell<TabBarVisibilityState>>,
+    timer_gen: Rc<Cell<u64>>,
     drag: TabDragState,
     on_select: Rc<dyn Fn(usize)>,
     on_close: Rc<dyn Fn(usize)>,
@@ -68,6 +71,8 @@ impl TabBar {
             scroller,
             buttons,
             last_focus_state: Rc::new(Cell::new(None)),
+            visibility: Rc::new(RefCell::new(TabBarVisibilityState::default())),
+            timer_gen: Rc::new(Cell::new(0)),
             drag,
             on_select: Rc::new(on_select),
             on_close: Rc::new(on_close),
@@ -76,6 +81,54 @@ impl TabBar {
 
     pub fn widget(&self) -> &gtk::Box {
         &self.container
+    }
+
+    pub fn set_visibility(&self, policy: TabBarVisibility) {
+        self.cancel_hide_timer();
+        self.visibility.borrow_mut().set_policy(policy);
+        self.apply_visibility();
+    }
+
+    pub fn set_fullscreen(&self, fullscreen: bool) {
+        if fullscreen {
+            self.cancel_hide_timer();
+        }
+        self.visibility.borrow_mut().set_fullscreen(fullscreen);
+        self.apply_visibility();
+    }
+
+    pub fn notify_tab_switched(&self) {
+        if self.visibility.borrow_mut().trigger_switch(Instant::now()) {
+            self.reveal_and_schedule_hide();
+        }
+    }
+
+    pub fn cancel_hide_timer(&self) {
+        self.timer_gen.set(self.timer_gen.get().wrapping_add(1));
+    }
+
+    fn apply_visibility(&self) {
+        let visible = self.visibility.borrow().is_visible();
+        if self.container.is_visible() != visible {
+            self.container.set_visible(visible);
+        }
+    }
+
+    fn reveal_and_schedule_hide(&self) {
+        self.apply_visibility();
+        let next_gen = self.timer_gen.get().wrapping_add(1);
+        self.timer_gen.set(next_gen);
+
+        let (visibility, timer_gen) = (self.visibility.clone(), self.timer_gen.clone());
+        let container_weak = self.container.downgrade();
+        glib::timeout_add_local_once(TAB_BAR_SWITCHING_DURATION, move || {
+            if timer_gen.get() == next_gen {
+                visibility.borrow_mut().expire_reveal();
+                if let Some(container) = container_weak.upgrade() {
+                    container.set_visible(visibility.borrow().is_visible());
+                }
+            }
+        });
     }
 
     /// Update tab pills in place to avoid tearing down and recreating GTK widgets
@@ -126,8 +179,18 @@ impl TabBar {
             }
         }
 
+        let active_tab_id = tabs.get(active_index).map(|t| t.id);
+        let switched = self
+            .visibility
+            .borrow_mut()
+            .on_active_tab(active_tab_id, Instant::now());
+        if switched {
+            self.reveal_and_schedule_hide();
+        }
+
         let focus_state = Some((active_index, tabs.len()));
         if self.last_focus_state.replace(focus_state) != focus_state
+            && self.container.is_visible()
             && let Some(active_btn) = buttons.get(active_index).cloned()
         {
             scroll_tab_into_view(&self.scroller, &self.tabs_box, active_btn);

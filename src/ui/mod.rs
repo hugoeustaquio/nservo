@@ -18,6 +18,7 @@ mod tab_drag;
 mod tab_pages;
 mod tab_signals;
 pub mod tab_view;
+mod tabs_export;
 pub mod window;
 pub mod window_actions;
 mod window_events;

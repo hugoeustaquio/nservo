@@ -2,8 +2,8 @@ use std::fmt::Write;
 use std::path::Path;
 
 use crate::core::{
-    BrowserConfig, DEFAULT_USER_AGENT, InstalledPlugin, SHORTCUT_SPECS, default_config_path,
-    default_plugins_dir, discover_plugins,
+    BrowserConfig, DEFAULT_USER_AGENT, InstalledPlugin, SHORTCUT_SPECS, TabBarVisibility,
+    default_config_path, default_plugins_dir, discover_plugins,
 };
 
 /// Built-in URL for the interactive configuration & keyboard-shortcuts editor.
@@ -27,11 +27,7 @@ pub fn render_config_html(
     let path_html = escape_html(&config_path.display().to_string());
     let ua_cur = escape_html(&config.user_agent);
     let ua_def = escape_html(DEFAULT_USER_AGENT);
-    let ua_mod = if config.user_agent != DEFAULT_USER_AGENT {
-        " modified"
-    } else {
-        ""
-    };
+    let ua_mod = opt_cls(config.user_agent != DEFAULT_USER_AGENT, " modified");
     let ua_search = escape_html(
         &format!(
             "user_agent network user agent {} {}",
@@ -39,8 +35,31 @@ pub fn render_config_html(
         )
         .to_ascii_lowercase(),
     );
+    let tbv_cur = config.tab_bar_visibility.as_str();
+    let tbv_def = TabBarVisibility::default().as_str();
+    let tbv_mod = opt_cls(
+        config.tab_bar_visibility != TabBarVisibility::default(),
+        " modified",
+    );
+    let tbv_btns: String = TabBarVisibility::ALL
+        .iter()
+        .map(|opt| {
+            let val = opt.as_str();
+            let active = opt_cls(*opt == config.tab_bar_visibility, " active");
+            format!(
+                r#"<button type="button" class="seg-btn{active}" data-value="{val}">{val}</button>"#
+            )
+        })
+        .collect();
     let mut rows = format!(
-        r#"<tr class="cat-row"><td colspan="4">Network</td></tr>
+        r#"<tr class="cat-row"><td colspan="4">Interface</td></tr>
+<tr class="cfg-row{tbv_mod}" data-search="tab_bar_visibility interface tab bar visibility always never switching {tbv_cur}">
+  <td class="id-col"><code>tab_bar_visibility</code></td>
+  <td class="desc-col">Show tab bar always, never, or for 2 seconds when switching tabs</td>
+  <td class="def-col"><code>{tbv_def}</code></td>
+  <td class="val-col"><div id="tab-bar-visibility" class="seg-group" data-default="{tbv_def}" data-value="{tbv_cur}">{tbv_btns}</div></td>
+</tr>
+<tr class="cat-row"><td colspan="4">Network</td></tr>
 <tr class="cfg-row{ua_mod}" data-search="{ua_search}">
   <td class="id-col"><code>user_agent</code></td>
   <td class="desc-col">HTTP &amp; JS User-Agent (applies to new tabs; leave blank for default)</td>
@@ -63,11 +82,7 @@ pub fn render_config_html(
         let desc = escape_html(spec.description);
         let def = escape_html(spec.default_key);
         let cur = escape_html(config.key_for(spec.id));
-        let modified_cls = if config.key_for(spec.id) != spec.default_key {
-            " modified"
-        } else {
-            ""
-        };
+        let modified_cls = opt_cls(config.key_for(spec.id) != spec.default_key, " modified");
         let search_key = escape_html(
             &format!("{} {} {} {}", spec.id, spec.category, spec.description, cur)
                 .to_ascii_lowercase(),
@@ -150,6 +165,11 @@ pub fn render_config_html(
   td {{ padding: 0.45rem 0.5rem; border-bottom: 1px solid #24283b; vertical-align: middle; }}
   tr.cat-row td {{ color: #bb9af7; font-weight: bold; padding-top: 1.15rem; border-bottom: 1px solid #292e42; }}
   tr.modified .key-input, tr.modified .text-input {{ border-color: #e0af68; color: #e0af68; }}
+  tr.modified .seg-btn.active {{ background: #e0af68; color: #16161e; border-color: #e0af68; }}
+  .seg-group {{ display: inline-flex; gap: 4px; }}
+  .seg-btn {{ background: #16161e; color: #787c99; border: 1px solid #3b4261; border-radius: 4px; padding: 0.28rem 0.5rem; font: inherit; font-size: 0.82rem; cursor: pointer; }}
+  .seg-btn:hover {{ border-color: #7aa2f7; color: #c0caf5; }}
+  .seg-btn.active {{ background: #9ece6a; color: #16161e; border-color: #9ece6a; font-weight: bold; }}
   .key-input, .text-input {{
     background: #16161e; color: #9ece6a;
     border: 1px solid #3b4261; border-radius: 4px; padding: 0.28rem 0.4rem;
@@ -205,7 +225,9 @@ pub fn render_config_html(
     }}
     var uaEl = document.getElementById('ua-input');
     var ua = uaEl ? uaEl.value.trim() : '';
-    postConfig({{ action: 'save', user_agent: ua, keybindings: map, plugin_keybindings: pmap }});
+    var tbvEl = document.getElementById('tab-bar-visibility');
+    var tbv = tbvEl ? tbvEl.dataset.value : 'always';
+    postConfig({{ action: 'save', user_agent: ua, tab_bar_visibility: tbv, keybindings: map, plugin_keybindings: pmap }});
   }});
   document.getElementById('reset-btn').addEventListener('click', function() {{
     postConfig({{ action: 'reset' }});
@@ -226,6 +248,16 @@ pub fn render_config_html(
       if (row) row.classList.toggle('modified', inp.value.trim() !== inp.dataset.default);
     }});
   }}
+  var segs = document.querySelectorAll('.seg-btn');
+  for (var k = 0; k < segs.length; k++) {{
+    segs[k].addEventListener('click', function(ev) {{
+      var btn = ev.currentTarget, grp = btn.closest('.seg-group'), row = btn.closest('tr');
+      if (!grp) return;
+      grp.dataset.value = btn.dataset.value;
+      grp.querySelectorAll('.seg-btn').forEach(function(b) {{ b.classList.toggle('active', b === btn); }});
+      if (row) row.classList.toggle('modified', btn.dataset.value !== grp.dataset.default);
+    }});
+  }}
 }})();
 </script>
 </body>
@@ -240,6 +272,10 @@ pub fn config_feedback_script(ok: bool, message: &str) -> String {
     format!(
         "if (window.__nservoConfigStatus) {{ window.__nservoConfigStatus({ok_js}, {msg_json}); }}"
     )
+}
+
+fn opt_cls(cond: bool, cls: &'static str) -> &'static str {
+    if cond { cls } else { "" }
 }
 
 fn escape_html(input: &str) -> String {

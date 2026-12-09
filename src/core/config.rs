@@ -5,9 +5,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::core::config_specs::{action_for_id, canonicalize_shortcut, validate_keybindings};
 pub use crate::core::config_specs::{SHORTCUT_SPECS, ShortcutSpec, parse_function_key};
+use crate::core::config_specs::{action_for_id, canonicalize_shortcut, validate_keybindings};
 use crate::core::plugins::InstalledPlugin;
+pub use crate::core::tab_bar_visibility::TabBarVisibility;
 use crate::core::{BrowserAction, default_config_path};
 
 /// Default `User-Agent` header sent by `nservo` unless overridden in `config.json`.
@@ -24,6 +25,8 @@ pub struct BrowserConfig {
     #[serde(default = "default_user_agent")]
     pub user_agent: String,
     #[serde(default)]
+    pub tab_bar_visibility: TabBarVisibility,
+    #[serde(default)]
     pub keybindings: BTreeMap<String, String>,
     #[serde(default)]
     pub plugin_keybindings: BTreeMap<String, String>,
@@ -37,6 +40,7 @@ impl Default for BrowserConfig {
         }
         Self {
             user_agent: default_user_agent(),
+            tab_bar_visibility: TabBarVisibility::default(),
             keybindings,
             plugin_keybindings: BTreeMap::new(),
         }
@@ -56,7 +60,8 @@ impl BrowserConfig {
             return Self::default();
         };
         let merged = Self::merge_with_defaults(parsed.keybindings, parsed.plugin_keybindings)
-            .with_user_agent(Some(&parsed.user_agent));
+            .with_user_agent(Some(&parsed.user_agent))
+            .with_tab_bar_visibility(parsed.tab_bar_visibility);
         if merged.validate().is_ok() {
             merged
         } else {
@@ -72,6 +77,12 @@ impl BrowserConfig {
         } else {
             trimmed.to_string()
         };
+        self
+    }
+
+    /// Set the tab bar visibility preference (`always`, `never`, or `switching`).
+    pub fn with_tab_bar_visibility(mut self, visibility: TabBarVisibility) -> Self {
+        self.tab_bar_visibility = visibility;
         self
     }
 
@@ -263,8 +274,14 @@ pub fn parse_config_message(body: &str) -> Option<ConfigEvent> {
                 }
             }
             let ua = val.get("user_agent").and_then(Value::as_str);
+            let tab_bar_visibility = match val.get("tab_bar_visibility") {
+                Some(v) => TabBarVisibility::parse(v.as_str()?)?,
+                None => TabBarVisibility::default(),
+            };
             Some(ConfigEvent::Save(
-                BrowserConfig::merge_with_defaults(overrides, plug).with_user_agent(ua),
+                BrowserConfig::merge_with_defaults(overrides, plug)
+                    .with_user_agent(ua)
+                    .with_tab_bar_visibility(tab_bar_visibility),
             ))
         }
         _ => None,

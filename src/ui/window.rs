@@ -17,6 +17,7 @@ use crate::ui::session_controller::SessionController;
 use crate::ui::status_bar::{StatusBar, StatusSnapshot};
 use crate::ui::tab_bar::TabBar;
 use crate::ui::tab_view::TabView;
+use crate::ui::tabs_export::TabsExporter;
 use crate::ui::window_wiring::{
     WindowSlot, build_command_bar, build_tab_bar, build_tab_view, get_ctrl,
 };
@@ -40,6 +41,7 @@ pub struct BrowserWindow {
     pub(super) mode: Rc<Cell<Mode>>,
     pub(super) render_backend: Cell<RenderBackend>,
     pub(super) pending_keys: RefCell<Option<String>>,
+    pub(super) tabs_exporter: TabsExporter,
 }
 
 impl BrowserWindow {
@@ -63,6 +65,7 @@ impl BrowserWindow {
         // Late-bound controller slot so widget callbacks can reach `Rc<Self>` cleanly.
         let controller_slot: WindowSlot = Rc::new(RefCell::new(None));
         let tab_bar = build_tab_bar(&controller_slot);
+        tab_bar.set_visibility(config.tab_bar_visibility);
         let command_bar = build_command_bar(&controller_slot);
         let tab_view = build_tab_view(&controller_slot);
 
@@ -91,6 +94,7 @@ impl BrowserWindow {
             mode,
             render_backend: Cell::new(initial_backend),
             pending_keys: RefCell::new(None),
+            tabs_exporter: TabsExporter::new(),
         });
 
         *controller_slot.borrow_mut() = Some(controller.clone());
@@ -106,15 +110,29 @@ impl BrowserWindow {
         let slot_fs = controller_slot.clone();
         window.connect_fullscreened_notify(move |win| {
             if let Some(ctrl) = get_ctrl(&slot_fs) {
-                let show_chrome = !win.is_fullscreen();
-                ctrl.tab_bar.widget().set_visible(show_chrome);
-                ctrl.status_bar.widget().set_visible(show_chrome);
+                let is_fs = win.is_fullscreen();
+                ctrl.tab_bar.set_fullscreen(is_fs);
+                ctrl.status_bar.widget().set_visible(!is_fs);
+            }
+        });
+
+        let slot_active = controller_slot.clone();
+        window.connect_is_active_notify(move |win| {
+            if win.is_active()
+                && let Some(ctrl) = get_ctrl(&slot_active)
+            {
+                let (tabs, active_index, _) = ctrl.tab_view.snapshot();
+                ctrl.tabs_exporter.force_sync(&tabs, active_index);
             }
         });
 
         let slot_cleanup = controller_slot;
-        window.connect_close_request(move |_| {
+        window.connect_close_request(move |win| {
             if let Some(ctrl) = slot_cleanup.borrow_mut().take() {
+                if win.application().is_none_or(|app| app.windows().len() <= 1) {
+                    ctrl.tabs_exporter.clear();
+                }
+                ctrl.tab_bar.cancel_hide_timer();
                 ctrl.tab_view.shutdown_all();
             }
             gtk::glib::Propagation::Proceed
@@ -203,6 +221,9 @@ impl BrowserWindow {
     pub(super) fn sync_chrome(&self) {
         let (tabs, active_index, zoom_level) = self.tab_view.snapshot();
         self.tab_bar.render(&tabs, active_index);
+        if self.window.is_active() || !self.tabs_exporter.has_written() {
+            self.tabs_exporter.sync(&tabs, active_index);
+        }
 
         let active_tab = tabs.get(active_index);
         let window_title = match active_tab {

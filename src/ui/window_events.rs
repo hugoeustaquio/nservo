@@ -13,6 +13,7 @@ impl BrowserWindow {
         let mut cfg = BrowserConfig::load_default();
         cfg.apply_plugin_defaults(&list);
         *self.config.borrow_mut() = cfg.clone();
+        self.tab_bar.set_visibility(cfg.tab_bar_visibility);
         self.key_handler.set_config(cfg);
     }
 
@@ -92,6 +93,7 @@ impl BrowserWindow {
             Ok(()) => {
                 servo_gtk::set_user_agent(next_cfg.user_agent.clone());
                 *self.config.borrow_mut() = next_cfg.clone();
+                self.tab_bar.set_visibility(next_cfg.tab_bar_visibility);
                 self.key_handler.set_config(next_cfg.clone());
                 let msg = if reset {
                     format!("Reset config to defaults ({})", path.display())
