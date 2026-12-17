@@ -7,6 +7,7 @@ pub mod epoxy;
 pub mod gpu;
 pub mod hints_js;
 pub mod history_page;
+pub mod input_scroll_js;
 pub mod new_tab_page;
 pub mod plugin_runner;
 pub mod scroll;

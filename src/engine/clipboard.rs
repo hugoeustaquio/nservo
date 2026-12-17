@@ -101,6 +101,7 @@ pub fn cut_selection_script() -> &'static str {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
     notify(selected);
+    if (window.__nservoSyncInputScroll) window.__nservoSyncInputScroll(el, false);
     flush(el);
     return;
   }

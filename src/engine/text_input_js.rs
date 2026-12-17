@@ -63,6 +63,7 @@ pub fn insert_utf16_script(units: &[u16]) -> String {
     }} catch (_) {{
       el.dispatchEvent(new Event('input', {{ bubbles: true }}));
     }}
+    if (window.__nservoSyncInputScroll) window.__nservoSyncInputScroll(el, true);
     flush(el);
     return;
   }}
@@ -168,6 +169,7 @@ pub fn move_word_script(direction: WordDirection, select: bool) -> String {
         try {{ el.setSelectionRange(anchor, nextFocus, 'forward'); }} catch (_) {{}}
       }}
     }}
+    if (window.__nservoSyncInputScroll) window.__nservoSyncInputScroll(el, false);
     flush(el);
     return;
   }}
@@ -219,6 +221,7 @@ pub fn move_line_edge_script(edge: LineEdge) -> String {
       targetPos = nextNl === -1 ? val.length : nextNl;
     }}
     try {{ el.setSelectionRange(targetPos, targetPos, 'none'); }} catch (_) {{}}
+    if (window.__nservoSyncInputScroll) window.__nservoSyncInputScroll(el, false);
     flush(el);
     return;
   }}

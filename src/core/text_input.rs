@@ -12,6 +12,61 @@ pub enum LineEdge {
     End,
 }
 
+/// Geometry snapshot used to compute the next horizontal `scrollLeft` of a
+/// single-line text `<input>` so the active caret remains visible.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InputScrollMetrics {
+    pub scroll_width: f64,
+    pub client_width: f64,
+    pub scroll_left: f64,
+    pub padding_left: f64,
+    pub padding_right: f64,
+    /// Caret position as a fraction of the rendered text width in `[0.0, 1.0]`.
+    pub caret_ratio: f64,
+}
+
+/// Compute the target `scrollLeft` for a single-line text `<input>` so the
+/// active caret stays inside the visible box without unnecessary horizontal jumps.
+pub fn compute_input_scroll_left(m: InputScrollMetrics) -> f64 {
+    if m.client_width <= 0.0 || !m.client_width.is_finite() || !m.scroll_width.is_finite() {
+        return 0.0;
+    }
+    let max_scroll = (m.scroll_width - m.client_width).max(0.0);
+    if max_scroll <= 0.0 {
+        return 0.0;
+    }
+
+    let ratio = if m.caret_ratio.is_finite() {
+        m.caret_ratio.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let pad_l = m.padding_left.max(0.0);
+    let pad_r = m.padding_right.max(0.0);
+    let text_width = (m.scroll_width - pad_l).max(0.0);
+    let caret_x = pad_l + ratio * text_width;
+
+    let cur = if m.scroll_left.is_finite() {
+        m.scroll_left.clamp(0.0, max_scroll)
+    } else {
+        0.0
+    };
+    let max_inset = m.client_width * 0.25;
+    let inset_l = pad_l.max(2.0).min(max_inset);
+    let inset_r = pad_r.min(8.0).max(2.0).min(max_inset);
+    let left_context = (m.client_width * 0.2).min(32.0).max(inset_l);
+
+    let target = if caret_x > cur + m.client_width - inset_r {
+        caret_x - (m.client_width - inset_r)
+    } else if caret_x < cur + inset_l {
+        caret_x - left_context
+    } else {
+        cur
+    };
+
+    target.round().clamp(0.0, max_scroll)
+}
+
 /// Encode a Rust UTF-8 string into UTF-16 code units (including surrogate pairs
 /// for supplementary Unicode scalar values).
 pub fn encode_utf16_units(text: &str) -> Vec<u16> {

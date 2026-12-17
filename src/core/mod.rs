@@ -68,6 +68,6 @@ pub use storage::{
 pub use tab_bar_visibility::{TAB_BAR_SWITCHING_DURATION, TabBarVisibility, TabBarVisibilityState};
 pub use tab_model::{ClosedTab, TabInfo, TabModel, TabMoveTarget, resolve_drop_index};
 pub use text_input::{
-    DeadKey, DeadKeyComposer, LineEdge, WordDirection, compose_dead_key, decode_utf16_units,
-    encode_utf16_units, needs_utf16_injection,
+    DeadKey, DeadKeyComposer, InputScrollMetrics, LineEdge, WordDirection, compose_dead_key,
+    compute_input_scroll_left, decode_utf16_units, encode_utf16_units, needs_utf16_injection,
 };

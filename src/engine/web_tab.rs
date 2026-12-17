@@ -20,6 +20,7 @@ use crate::engine::devtools_js::{
 use crate::engine::hints_js::{
     HINT_MESSAGE_HANDLER, activate_hints_script, clear_hints_script, filter_hints_script,
 };
+use crate::engine::input_scroll_js::input_scroll_init_script;
 use crate::engine::scroll::{
     SCROLL_MESSAGE_HANDLER, jump_scroll_x_script, jump_scroll_y_script, scroll_hide_css,
     scroll_init_script, smooth_scroll_by_script,
@@ -83,6 +84,7 @@ impl WebTab {
         user_content.register_script_message_handler(SEARCH_MESSAGE_HANDLER);
         user_content.add_style_sheet(&UserStyleSheet::new(scroll_hide_css()));
         user_content.add_script(&UserScript::new(scroll_init_script()));
+        user_content.add_script(&UserScript::new(input_scroll_init_script()));
         user_content.connect_script_message_received(|_, name, body| {
             if name == CLIPBOARD_MESSAGE_HANDLER
                 && let Some(text) = parse_clipboard_message(body)

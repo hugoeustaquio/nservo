@@ -1,10 +1,11 @@
 use nservo::core::{
-    DeadKey, DeadKeyComposer, LineEdge, WordDirection, compose_dead_key, decode_utf16_units,
-    encode_utf16_units, needs_utf16_injection,
+    DeadKey, DeadKeyComposer, InputScrollMetrics, LineEdge, WordDirection, compose_dead_key,
+    compute_input_scroll_left, decode_utf16_units, encode_utf16_units, needs_utf16_injection,
 };
 use nservo::engine::clipboard::{
     copy_selection_script, cut_selection_script, parse_clipboard_message,
 };
+use nservo::engine::input_scroll_js::input_scroll_init_script;
 use nservo::engine::text_input_js::{insert_utf16_script, move_line_edge_script, move_word_script};
 
 #[test]
@@ -114,4 +115,98 @@ fn move_line_edge_script_encodes_start_and_end() {
     let end = move_line_edge_script(LineEdge::End);
     assert!(end.contains("var toStart = false;"));
     assert!(end.contains("'forward', 'lineboundary'"));
+}
+
+#[test]
+fn compute_input_scroll_left_tracks_caret_in_overflowing_text_box() {
+    // Non-overflowing box always resets scrollLeft to 0.
+    assert_eq!(
+        compute_input_scroll_left(InputScrollMetrics {
+            scroll_width: 232.0,
+            client_width: 232.0,
+            scroll_left: 40.0,
+            padding_left: 6.0,
+            padding_right: 6.0,
+            caret_ratio: 1.0,
+        }),
+        0.0
+    );
+
+    // Typing past box width scrolls right up to max_scroll (306 - 232 = 74).
+    assert_eq!(
+        compute_input_scroll_left(InputScrollMetrics {
+            scroll_width: 306.0,
+            client_width: 232.0,
+            scroll_left: 0.0,
+            padding_left: 6.0,
+            padding_right: 6.0,
+            caret_ratio: 1.0,
+        }),
+        74.0
+    );
+
+    // Caret moving within the already visible span keeps scroll_left unchanged.
+    assert_eq!(
+        compute_input_scroll_left(InputScrollMetrics {
+            scroll_width: 314.0,
+            client_width: 232.0,
+            scroll_left: 82.0,
+            padding_left: 6.0,
+            padding_right: 6.0,
+            caret_ratio: 0.8,
+        }),
+        82.0
+    );
+
+    // Caret moving past the left edge scrolls left with context margin.
+    let scrolled_left = compute_input_scroll_left(InputScrollMetrics {
+        scroll_width: 314.0,
+        client_width: 232.0,
+        scroll_left: 82.0,
+        padding_left: 6.0,
+        padding_right: 6.0,
+        caret_ratio: 0.25,
+    });
+    assert!(scrolled_left < 82.0 && scrolled_left > 0.0);
+
+    // Moving caret to start (Home / Ctrl+A) scrolls back to 0.
+    assert_eq!(
+        compute_input_scroll_left(InputScrollMetrics {
+            scroll_width: 314.0,
+            client_width: 232.0,
+            scroll_left: 82.0,
+            padding_left: 6.0,
+            padding_right: 6.0,
+            caret_ratio: 0.0,
+        }),
+        0.0
+    );
+
+    // Invalid geometry safely returns 0.
+    assert_eq!(
+        compute_input_scroll_left(InputScrollMetrics {
+            scroll_width: f64::NAN,
+            client_width: 0.0,
+            scroll_left: 10.0,
+            padding_left: 0.0,
+            padding_right: 0.0,
+            caret_ratio: 0.5,
+        }),
+        0.0
+    );
+}
+
+#[test]
+fn input_scroll_userscript_and_editing_helpers_sync_horizontal_scroll() {
+    let init = input_scroll_init_script();
+    assert!(init.contains("window.__nservoSyncInputScroll"));
+    assert!(init.contains("addEventListener('input'"));
+    assert!(init.contains("addEventListener('selectionchange'"));
+    assert!(init.contains("selectionDirection === 'backward'"));
+    assert!(init.contains("\\u25CF"));
+
+    assert!(insert_utf16_script(&encode_utf16_units("abc")).contains("__nservoSyncInputScroll"));
+    assert!(move_word_script(WordDirection::Right, false).contains("__nservoSyncInputScroll"));
+    assert!(move_line_edge_script(LineEdge::End).contains("__nservoSyncInputScroll"));
+    assert!(cut_selection_script().contains("__nservoSyncInputScroll"));
 }
